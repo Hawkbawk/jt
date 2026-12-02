@@ -1,6 +1,7 @@
 package fakejira_test
 
 import (
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -97,10 +98,10 @@ func TestSeedRepeatsData(t *testing.T) {
 		}
 		return out
 	}
-	if !slices.Equal(issues(a), issues(b)) {
+	if !reflect.DeepEqual(issues(a), issues(b)) {
 		t.Error("the same seed generated different issues")
 	}
-	if slices.Equal(issues(a), issues(other)) {
+	if reflect.DeepEqual(issues(a), issues(other)) {
 		t.Error("different seeds generated the same issues")
 	}
 }

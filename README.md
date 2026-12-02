@@ -157,6 +157,21 @@ jira:
 
 `jt` signs in with your login email and an API token. `jt` stores the API token in your OS keyring, under the service `jt` and your login as the account.
 
+### Card fields
+
+Cards show the key, assignee and summary. To show more, list field names under `jira.card_fields`, keyed by board ID:
+
+```yaml
+jira:
+  card_fields:
+    42:
+      - Sprint Team
+      - Reviewer(s)
+      - Parent
+```
+
+`jt` shows up to three fields and skips names it doesn't understand, like SLA fields.
+
 ### Theme
 
 Colors come from [bubbletint](https://github.com/lrstanley/bubbletint)'s 770+ tints ([browse them](https://lrstanley.github.io/bubbletint/)). Press `t` in `jt` to pick one. The list is paged and filterable (press `/`), and picking a tint applies it right away and saves its ID to the settings file:

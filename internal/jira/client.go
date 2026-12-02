@@ -47,6 +47,8 @@ type Client struct {
 	// attachments is each issue's attachment list as of the last time it was
 	// fetched, for matching the media in its comments.
 	attachments map[string]cachedAttachments
+	// siteFields is every field on the site, for finding card fields by name.
+	siteFields []siteField
 }
 
 // New builds a client from jt's Jira settings and the API token. It signs in
@@ -179,7 +181,11 @@ func (c *Client) Board(project string, boardID int, filterJQL string) (*Board, e
 		return nil, err
 	}
 
-	issues, err := c.boardIssues(info.ID, combineJQL(boardJQL(info.Type), filterJQL))
+	extra, err := c.cardFields(info.ID)
+	if err != nil {
+		return nil, err
+	}
+	issues, err := c.boardIssues(info.ID, combineJQL(boardJQL(info.Type), filterJQL), extra)
 	if err != nil {
 		return nil, err
 	}
@@ -257,20 +263,28 @@ func (f issueFields) toIssue() Issue {
 	return iss
 }
 
-func (c *Client) boardIssues(boardID int, jql string) ([]Issue, error) {
+func (c *Client) boardIssues(boardID int, jql string, extra []cardField) ([]Issue, error) {
+	fields := []string{"summary", "status", "assignee", "issuetype", "priority"}
+	for _, f := range extra {
+		fields = append(fields, f.id)
+	}
 	var out []Issue
 	for start := 0; start < boardIssuesLimit; start += pageSize {
-		path := fmt.Sprintf("/board/%d/issue?jql=%s&fields=summary,status,assignee,issuetype,priority&startAt=%d&maxResults=%d",
-			boardID, url.QueryEscape(jql), start, pageSize)
+		path := fmt.Sprintf("/board/%d/issue?jql=%s&fields=%s&startAt=%d&maxResults=%d",
+			boardID, url.QueryEscape(jql), strings.Join(fields, ","), start, pageSize)
 		var page struct {
-			Total  int           `json:"total"`
-			Issues []issueFields `json:"issues"`
+			Total  int               `json:"total"`
+			Issues []json.RawMessage `json:"issues"`
 		}
 		if err := c.getJSON(c.jc.GetV1, path, &page); err != nil {
 			return nil, err
 		}
-		for _, f := range page.Issues {
-			out = append(out, f.toIssue())
+		for _, raw := range page.Issues {
+			iss, err := decodeBoardIssue(raw, extra)
+			if err != nil {
+				return nil, err
+			}
+			out = append(out, iss)
 		}
 		if len(page.Issues) == 0 || start+len(page.Issues) >= page.Total {
 			break

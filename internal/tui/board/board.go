@@ -15,9 +15,19 @@ import (
 const (
 	minColumnWidth = 28
 	summaryLines   = 2
-	// cardHeight is the border plus a key line and the summary lines.
+	// cardHeight is the border plus a key line and the summary lines, before
+	// the footer.
 	cardHeight = 2 + 1 + summaryLines
+	// maxFooterLines caps the lines a card's extra fields wrap to.
+	maxFooterLines = 2
+	footerSep      = " · "
 )
+
+// footerLines is how many lines a card gives its extra fields. Every issue on
+// a board has the same extra fields, so its cards are all the same height.
+func footerLines(iss jira.Issue) int {
+	return min(maxFooterLines, len(iss.Extra))
+}
 
 // pageStart returns the first index of the page containing cursor.
 func pageStart(cursor, perPage int) int {
@@ -68,7 +78,11 @@ func renderColumn(col jira.Column, focused bool, row, width, height int, moreLef
 	lines := []string{header.Width(width).Render(headerText(col, width-2, moreLeft, moreRight))}
 
 	// Reserve the header and both scroll indicator lines.
-	perPage := max(1, (height-3)/cardHeight)
+	h := cardHeight
+	if len(col.Issues) > 0 {
+		h += footerLines(col.Issues[0])
+	}
+	perPage := max(1, (height-3)/h)
 	start := pageStart(row, perPage)
 	end := min(len(col.Issues), start+perPage)
 
@@ -103,7 +117,17 @@ func renderCard(iss jira.Issue, selected bool, width int) string {
 	gap := max(1, inner-keyWidth-lipgloss.Width(assignee))
 	top := styles.Key().Render(iss.Key) + strings.Repeat(" ", gap) + styles.Dim().Render(assignee)
 
-	return style.Width(width).Render(top + "\n" + clampLines(iss.Summary, inner, summaryLines))
+	body := top + "\n" + clampLines(iss.Summary, inner, summaryLines)
+	if n := footerLines(iss); n > 0 {
+		var values []string
+		for _, f := range iss.Extra {
+			if f.Value != "" {
+				values = append(values, f.Value)
+			}
+		}
+		body += "\n" + styles.Dim().Render(clampLines(strings.Join(values, footerSep), inner, n))
+	}
+	return style.Width(width).Render(body)
 }
 
 // clampLines word-wraps s to width and keeps at most n lines, padding short

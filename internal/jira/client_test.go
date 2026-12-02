@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -49,7 +50,7 @@ func TestIssueFieldsToIssueHandlesNullFields(t *testing.T) {
 	}
 	got := f.toIssue()
 	want := Issue{Key: "A-1", Summary: "Do it", StatusID: "3", Status: "In Progress", Type: "Bug"}
-	if got != want {
+	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("got %+v", got)
 	}
 }
