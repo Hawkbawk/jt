@@ -34,8 +34,8 @@ func TestResolveCardFields(t *testing.T) {
 		ids = append(ids, f.id)
 	}
 	// Unknown and unshowable names are skipped, the first Team wins, and only
-	// three are kept.
-	if want := []string{"customfield_1", "customfield_3", "customfield_4"}; !reflect.DeepEqual(ids, want) {
+	// two are kept.
+	if want := []string{"customfield_1", "customfield_3"}; !reflect.DeepEqual(ids, want) {
 		t.Errorf("ids = %v, want %v", ids, want)
 	}
 }
@@ -46,25 +46,24 @@ func TestDecodeBoardIssueReadsCardFields(t *testing.T) {
 		"summary": "Do it", "status": {"id": "3", "name": "In Progress"},
 		"customfield_1": {"value": "Blue", "id": "10"},
 		"customfield_3": [{"displayName": "Sam Example"}, {"displayName": "Alex Sample"}],
-		"customfield_4": "\n  First line\nsecond",
-		"customfield_6": 2.5,
-		"customfield_7": null,
-		"parent": {"key": "A-0", "fields": {"summary": "The epic"}},
-		"labels": ["one", "two"]}}`)
+		"customfield_7": null}}`)
 
-	var extra []cardField
-	for _, f := range fields {
-		if format := cardFormat(f.ID, f.Schema); format != nil {
-			extra = append(extra, cardField{id: f.ID, name: f.Name, format: format})
+	tests := []struct {
+		names []string
+		want  [MaxCardFields]string
+	}{
+		{[]string{"Team", "Reviewers"}, [2]string{"Team: Blue", "Reviewers: Sam Example, Alex Sample"}},
+		// An unset field keeps its place.
+		{[]string{"Started", "Reviewers"}, [2]string{"", "Reviewers: Sam Example, Alex Sample"}},
+		{[]string{"Team"}, [2]string{"Team: Blue", ""}},
+	}
+	for _, tt := range tests {
+		iss, err := decodeBoardIssue(raw, resolveCardFields(tt.names, fields))
+		if err != nil {
+			t.Fatal(err)
 		}
-	}
-	iss, err := decodeBoardIssue(raw, extra)
-	if err != nil {
-		t.Fatal(err)
-	}
-	// The second Team and Started have no value, so they're left out.
-	want := []string{"Blue", "Sam Example, Alex Sample", "First line", "2.5", "The epic", "one, two"}
-	if iss.Key != "A-1" || iss.StatusID != "3" || !reflect.DeepEqual(iss.Extra, want) {
-		t.Errorf("issue = %+v", iss)
+		if iss.Key != "A-1" || iss.StatusID != "3" || iss.Extra != tt.want {
+			t.Errorf("%v: issue = %+v", tt.names, iss)
+		}
 	}
 }

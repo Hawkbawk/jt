@@ -7,8 +7,8 @@ import (
 	"strings"
 )
 
-// maxCardFields caps how many extra fields a board's cards show.
-const maxCardFields = 3
+// MaxCardFields caps how many extra fields a board's cards show.
+const MaxCardFields = 2
 
 // siteField is a field defined on the Jira site. Schema is nil for a few
 // system fields, such as parent.
@@ -49,7 +49,7 @@ func (c *Client) cardFields(boardID int) ([]cardField, error) {
 
 // resolveCardFields matches each name to the first field with that name,
 // ignoring case. Unknown names and fields jt can't show are skipped, and at
-// most maxCardFields are kept.
+// most MaxCardFields are kept.
 func resolveCardFields(names []string, fields []siteField) []cardField {
 	var out []cardField
 	for _, name := range names {
@@ -61,7 +61,7 @@ func resolveCardFields(names []string, fields []siteField) []cardField {
 		if format := cardFormat(f.ID, f.Schema); format != nil {
 			out = append(out, cardField{id: f.ID, name: f.Name, format: format})
 		}
-		if len(out) == maxCardFields {
+		if len(out) == MaxCardFields {
 			break
 		}
 	}
@@ -171,9 +171,9 @@ func decodeBoardIssue(raw json.RawMessage, extra []cardField) (Issue, error) {
 	if err := json.Unmarshal(raw, &values); err != nil {
 		return Issue{}, err
 	}
-	for _, cf := range extra {
+	for i, cf := range extra {
 		if v := cf.format(values.Fields[cf.id]); v != "" {
-			iss.Extra = append(iss.Extra, v)
+			iss.Extra[i] = cf.name + ": " + v
 		}
 	}
 	return iss, nil

@@ -18,9 +18,8 @@ const (
 	// cardHeight is the border plus a key line and the summary lines, before
 	// the footer.
 	cardHeight = 2 + 1 + summaryLines
-	// maxFooterLines caps the lines a card's extra fields wrap to.
-	maxFooterLines = 2
-	footerSep      = " · "
+	// footerLines is the line a card's extra fields take.
+	footerLines = 1
 )
 
 // pageStart returns the first index of the page containing cursor.
@@ -43,7 +42,7 @@ func renderBoard(n *boardNav, width, height int) string {
 	last := min(len(cols), first+visibleCols)
 
 	// Every card on a board gets the same footer, so they're all one height.
-	footer := min(maxFooterLines, n.board.CardFields)
+	footer := min(footerLines, n.board.CardFields)
 	rendered := make([]string, 0, last-first)
 	for c := first; c < last; c++ {
 		rendered = append(rendered, renderColumn(cols[c], c == n.col, n.rowIn(c), colWidth, height, footer, c == first && first > 0, c == last-1 && last < len(cols)))
@@ -112,9 +111,18 @@ func renderCard(iss jira.Issue, selected bool, width, footer int) string {
 
 	body := top + "\n" + clampLines(iss.Summary, inner, summaryLines)
 	if footer > 0 {
-		body += "\n" + styles.Dim().Render(clampLines(strings.Join(iss.Extra, footerSep), inner, footer))
+		body += "\n" + footerLine(iss.Extra, inner)
 	}
 	return style.Width(width).Render(body)
+}
+
+// footerLine puts the first extra field on the left and the second on the
+// right edge, whichever of them are set.
+func footerLine(extra [jira.MaxCardFields]string, width int) string {
+	right := ansi.Truncate(extra[1], max(0, width/2), "…")
+	left := ansi.Truncate(extra[0], max(0, width-lipgloss.Width(right)-1), "…")
+	gap := max(0, width-lipgloss.Width(left)-lipgloss.Width(right))
+	return styles.Dim().Render(left + strings.Repeat(" ", gap) + right)
 }
 
 // clampLines word-wraps s to width and keeps at most n lines, padding short

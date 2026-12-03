@@ -23,9 +23,10 @@ type Issue struct {
 	Assignee Option
 	Type     string
 	Priority string
-	// Extra holds the values, as text, of the board's card fields this issue
-	// has set, in the board's order.
-	Extra []string
+	// Extra holds the values, as text, of the board's card fields in the
+	// board's order. A field this issue hasn't set, or that the board doesn't
+	// have, is empty.
+	Extra [MaxCardFields]string
 }
 
 // IssueType is a kind of issue that can be created in a project.

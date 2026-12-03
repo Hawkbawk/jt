@@ -167,10 +167,9 @@ jira:
     42:
       - Sprint Team
       - Reviewer(s)
-      - Parent
 ```
 
-`jt` shows up to three fields and skips names it doesn't understand, like SLA fields.
+`jt` shows up to two fields, the first on the left of the card and the second on the right, and skips names it doesn't understand, like SLA fields.
 
 ### Theme
 

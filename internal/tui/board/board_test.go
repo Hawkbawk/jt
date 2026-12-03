@@ -17,14 +17,22 @@ func TestCardWidth(t *testing.T) {
 	}
 }
 
-func TestCardFooterJoinsExtraFields(t *testing.T) {
-	iss := jira.Issue{Key: "A-1", Summary: "x", Extra: []string{"Blue", "Sam Example"}}
-	c := ansi.Strip(renderCard(iss, false, 40, maxFooterLines))
-	if h := lipgloss.Height(c); h != cardHeight+maxFooterLines {
+func TestCardFooterSplitsExtraFields(t *testing.T) {
+	iss := jira.Issue{Key: "A-1", Summary: "x", Extra: [2]string{"Team: Blue", "Owner: Sam Example"}}
+	c := ansi.Strip(renderCard(iss, false, 40, footerLines))
+	if h := lipgloss.Height(c); h != cardHeight+footerLines {
 		t.Errorf("height = %d\n%s", h, c)
 	}
-	if !strings.Contains(c, "Blue · Sam Example") {
-		t.Errorf("footer missing joined values\n%s", c)
+	lines := strings.Split(c, "\n")
+	footer := strings.Trim(lines[len(lines)-2], "│ ")
+	if !strings.HasPrefix(footer, "Team: Blue") || !strings.HasSuffix(footer, "Owner: Sam Example") {
+		t.Errorf("footer should hold the first field left and the second right\n%s", c)
+	}
+
+	right := jira.Issue{Key: "A-3", Summary: "x", Extra: [2]string{"", "Owner: Sam Example"}}
+	lines = strings.Split(ansi.Strip(renderCard(right, false, 40, footerLines)), "\n")
+	if f := lines[len(lines)-2]; !strings.HasPrefix(f, "│ ") || !strings.HasSuffix(f, "Owner: Sam Example │") {
+		t.Errorf("lone second field should stay right: %q", f)
 	}
 
 	// A card with nothing set keeps the board's footer height.
