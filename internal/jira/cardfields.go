@@ -78,10 +78,8 @@ func cardFormat(id string, s *fieldSchema) func(json.RawMessage) string {
 		return nil
 	}
 	switch s.Type {
-	case "string":
+	case "string", "date":
 		return decoded(firstLine)
-	case "date":
-		return decoded(strings.TrimSpace)
 	case "datetime":
 		return decoded(formatTime)
 	case "number":
@@ -156,9 +154,8 @@ func parentSummary(p parentValue) string { return p.Fields.Summary }
 
 func optionName(v optionValue) string { return v.option().Name }
 
-// decodeBoardIssue reads an issue and the values of the board's card fields.
-// Every card field is kept, even when empty, so all of a board's issues have
-// the same extra fields.
+// decodeBoardIssue reads an issue and the values of the board's card fields
+// it has set.
 func decodeBoardIssue(raw json.RawMessage, extra []cardField) (Issue, error) {
 	var f issueFields
 	if err := json.Unmarshal(raw, &f); err != nil {
@@ -175,7 +172,9 @@ func decodeBoardIssue(raw json.RawMessage, extra []cardField) (Issue, error) {
 		return Issue{}, err
 	}
 	for _, cf := range extra {
-		iss.Extra = append(iss.Extra, ExtraField{Name: cf.name, Value: cf.format(values.Fields[cf.id])})
+		if v := cf.format(values.Fields[cf.id]); v != "" {
+			iss.Extra = append(iss.Extra, v)
+		}
 	}
 	return iss, nil
 }

@@ -195,7 +195,7 @@ func (c *Client) Board(project string, boardID int, filterJQL string) (*Board, e
 
 	return &Board{
 		ID: info.ID, Name: info.Name, Type: info.Type, Project: project, Columns: cols,
-		QuickFilters: quick, Assignees: AssigneeFilters(issues),
+		CardFields: len(extra), QuickFilters: quick, Assignees: AssigneeFilters(issues),
 	}, nil
 }
 

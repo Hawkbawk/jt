@@ -23,12 +23,6 @@ const (
 	footerSep      = " · "
 )
 
-// footerLines is how many lines a card gives its extra fields. Every issue on
-// a board has the same extra fields, so its cards are all the same height.
-func footerLines(iss jira.Issue) int {
-	return min(maxFooterLines, len(iss.Extra))
-}
-
 // pageStart returns the first index of the page containing cursor.
 func pageStart(cursor, perPage int) int {
 	if perPage <= 0 {
@@ -48,9 +42,11 @@ func renderBoard(n *boardNav, width, height int) string {
 	first := pageStart(n.col, visibleCols)
 	last := min(len(cols), first+visibleCols)
 
+	// Every card on a board gets the same footer, so they're all one height.
+	footer := min(maxFooterLines, n.board.CardFields)
 	rendered := make([]string, 0, last-first)
 	for c := first; c < last; c++ {
-		rendered = append(rendered, renderColumn(cols[c], c == n.col, n.rowIn(c), colWidth, height, c == first && first > 0, c == last-1 && last < len(cols)))
+		rendered = append(rendered, renderColumn(cols[c], c == n.col, n.rowIn(c), colWidth, height, footer, c == first && first > 0, c == last-1 && last < len(cols)))
 	}
 	return lipgloss.JoinHorizontal(lipgloss.Top, rendered...)
 }
@@ -70,7 +66,7 @@ func headerText(col jira.Column, width int, moreLeft, moreRight bool) string {
 	return left + title + strings.Repeat(" ", gap) + right
 }
 
-func renderColumn(col jira.Column, focused bool, row, width, height int, moreLeft, moreRight bool) string {
+func renderColumn(col jira.Column, focused bool, row, width, height, footer int, moreLeft, moreRight bool) string {
 	header := styles.ColumnHeader()
 	if focused {
 		header = styles.FocusedColumnHeader()
@@ -78,11 +74,7 @@ func renderColumn(col jira.Column, focused bool, row, width, height int, moreLef
 	lines := []string{header.Width(width).Render(headerText(col, width-2, moreLeft, moreRight))}
 
 	// Reserve the header and both scroll indicator lines.
-	h := cardHeight
-	if len(col.Issues) > 0 {
-		h += footerLines(col.Issues[0])
-	}
-	perPage := max(1, (height-3)/h)
+	perPage := max(1, (height-3)/(cardHeight+footer))
 	start := pageStart(row, perPage)
 	end := min(len(col.Issues), start+perPage)
 
@@ -92,7 +84,7 @@ func renderColumn(col jira.Column, focused bool, row, width, height int, moreLef
 		lines = append(lines, "")
 	}
 	for i := start; i < end; i++ {
-		lines = append(lines, renderCard(col.Issues[i], focused && i == row, width))
+		lines = append(lines, renderCard(col.Issues[i], focused && i == row, width, footer))
 	}
 	if end < len(col.Issues) {
 		lines = append(lines, styles.Dim().Width(width).Align(lipgloss.Center).Render("▼"))
@@ -101,7 +93,8 @@ func renderColumn(col jira.Column, focused bool, row, width, height int, moreLef
 	return lipgloss.NewStyle().Width(width).Height(height).MaxHeight(height).Render(strings.Join(lines, "\n"))
 }
 
-func renderCard(iss jira.Issue, selected bool, width int) string {
+// renderCard draws an issue's card, with footer lines for its extra fields.
+func renderCard(iss jira.Issue, selected bool, width, footer int) string {
 	style := styles.Card()
 	if selected {
 		style = styles.SelectedCard()
@@ -118,14 +111,8 @@ func renderCard(iss jira.Issue, selected bool, width int) string {
 	top := styles.Key().Render(iss.Key) + strings.Repeat(" ", gap) + styles.Dim().Render(assignee)
 
 	body := top + "\n" + clampLines(iss.Summary, inner, summaryLines)
-	if n := footerLines(iss); n > 0 {
-		var values []string
-		for _, f := range iss.Extra {
-			if f.Value != "" {
-				values = append(values, f.Value)
-			}
-		}
-		body += "\n" + styles.Dim().Render(clampLines(strings.Join(values, footerSep), inner, n))
+	if footer > 0 {
+		body += "\n" + styles.Dim().Render(clampLines(strings.Join(iss.Extra, footerSep), inner, footer))
 	}
 	return style.Width(width).Render(body)
 }

@@ -23,16 +23,9 @@ type Issue struct {
 	Assignee Option
 	Type     string
 	Priority string
-	// Extra holds the extra fields set for the board's cards, in order, with
-	// their values as text. Fields without a value are kept with an empty
-	// Value.
-	Extra []ExtraField
-}
-
-// ExtraField is a field shown on a card beyond the ones every card has.
-type ExtraField struct {
-	Name  string
-	Value string
+	// Extra holds the values, as text, of the board's card fields this issue
+	// has set, in the board's order.
+	Extra []string
 }
 
 // IssueType is a kind of issue that can be created in a project.
@@ -62,6 +55,8 @@ type Board struct {
 	Type    string
 	Project string
 	Columns []Column
+	// CardFields is how many extra fields the board's cards show.
+	CardFields int
 	// QuickFilters are the board's configured quick filters. Assignees has one
 	// filter per person on the loaded issues.
 	QuickFilters []Filter

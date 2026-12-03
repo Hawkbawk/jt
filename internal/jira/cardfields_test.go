@@ -53,22 +53,17 @@ func TestDecodeBoardIssueReadsCardFields(t *testing.T) {
 		"labels": ["one", "two"]}}`)
 
 	var extra []cardField
-	for _, names := range [][]string{{"Team", "Reviewers", "Notes"}, {"Points", "Started"}, {"Parent", "Labels"}} {
-		extra = append(extra, resolveCardFields(names, fields)...)
+	for _, f := range fields {
+		if format := cardFormat(f.ID, f.Schema); format != nil {
+			extra = append(extra, cardField{id: f.ID, name: f.Name, format: format})
+		}
 	}
 	iss, err := decodeBoardIssue(raw, extra)
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []ExtraField{
-		{"Team", "Blue"},
-		{"Reviewers", "Sam Example, Alex Sample"},
-		{"Notes", "First line"},
-		{"Points", "2.5"},
-		{"Started", ""},
-		{"Parent", "The epic"},
-		{"Labels", "one, two"},
-	}
+	// The second Team and Started have no value, so they're left out.
+	want := []string{"Blue", "Sam Example, Alex Sample", "First line", "2.5", "The epic", "one, two"}
 	if iss.Key != "A-1" || iss.StatusID != "3" || !reflect.DeepEqual(iss.Extra, want) {
 		t.Errorf("issue = %+v", iss)
 	}
