@@ -16,7 +16,7 @@ func TestLoadJira(t *testing.T) {
   login: me@example.com
   project: ABC
   board_id: 42
-  card_fields:
+  extra_fields:
     42: [Team, Reviewer(s)]
 `)
 	if err != nil {
@@ -26,8 +26,8 @@ func TestLoadJira(t *testing.T) {
 	if !j.Configured() || j.Server != "https://example.atlassian.net" || j.Project != "ABC" || j.BoardID != 42 {
 		t.Errorf("jira = %+v", j)
 	}
-	if want := map[int][]string{42: {"Team", "Reviewer(s)"}}; !reflect.DeepEqual(j.CardFields, want) {
-		t.Errorf("card fields = %v, want %v", j.CardFields, want)
+	if want := map[int][]string{42: {"Team", "Reviewer(s)"}}; !reflect.DeepEqual(j.ExtraFields, want) {
+		t.Errorf("extra fields = %v, want %v", j.ExtraFields, want)
 	}
 }
 
@@ -43,7 +43,7 @@ func TestLoadWithoutJiraIsNotConfigured(t *testing.T) {
 
 func TestSaveJiraRoundTrips(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "jt.yml")
-	if err := os.WriteFile(path, []byte("theme: charm\njira:\n  card_fields:\n    7: [Team]\n"), 0o600); err != nil {
+	if err := os.WriteFile(path, []byte("theme: charm\njira:\n  extra_fields:\n    7: [Team]\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	t.Setenv("JT_CONFIG_FILE", path)
@@ -53,17 +53,17 @@ func TestSaveJiraRoundTrips(t *testing.T) {
 	}
 
 	want := Jira{
-		Server:     "https://example.atlassian.net",
-		Login:      "me@example.com",
-		Project:    "ABC",
-		BoardID:    7,
-		CardFields: map[int][]string{7: {"Team"}},
+		Server:      "https://example.atlassian.net",
+		Login:       "me@example.com",
+		Project:     "ABC",
+		BoardID:     7,
+		ExtraFields: map[int][]string{7: {"Team"}},
 	}
-	// The card fields aren't saved with the connection settings, but stay in
+	// The extra fields aren't saved with the connection settings, but stay in
 	// the file.
 	withSlash := want
 	withSlash.Server += "/"
-	withSlash.CardFields = nil
+	withSlash.ExtraFields = nil
 	if err := cfg.SaveJira(withSlash); err != nil {
 		t.Fatal(err)
 	}

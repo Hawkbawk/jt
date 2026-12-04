@@ -157,19 +157,19 @@ jira:
 
 `jt` signs in with your login email and an API token. `jt` stores the API token in your OS keyring, under the service `jt` and your login as the account.
 
-### Card fields
+### Extra fields
 
-Cards show the key, assignee and summary. To show more, list field names under `jira.card_fields`, keyed by board ID:
+Cards show the key, assignee and summary. To show more, list field names under `jira.extra_fields`, keyed by board ID:
 
 ```yaml
 jira:
-  card_fields:
+  extra_fields:
     42:
       - Sprint Team
       - Reviewer(s)
 ```
 
-`jt` shows up to two fields, the first on the left of the card and the second on the right, and skips names it doesn't understand, like SLA fields.
+Cards will only show the first two extra fields, while the detailed issue viewer will show all of them.
 
 ### Theme
 

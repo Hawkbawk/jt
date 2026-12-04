@@ -42,7 +42,7 @@ func renderBoard(n *boardNav, width, height int) string {
 	last := min(len(cols), first+visibleCols)
 
 	// Every card on a board gets the same footer, so they're all one height.
-	footer := min(footerLines, n.board.CardFields)
+	footer := min(footerLines, n.board.ExtraFields)
 	rendered := make([]string, 0, last-first)
 	for c := first; c < last; c++ {
 		rendered = append(rendered, renderColumn(cols[c], c == n.col, n.rowIn(c), colWidth, height, footer, c == first && first > 0, c == last-1 && last < len(cols)))
@@ -118,7 +118,7 @@ func renderCard(iss jira.Issue, selected bool, width, footer int) string {
 
 // footerLine puts the first extra field on the left and the second on the
 // right edge, whichever of them are set.
-func footerLine(extra [jira.MaxCardFields]string, width int) string {
+func footerLine(extra [jira.MaxExtraFields]string, width int) string {
 	right := ansi.Truncate(extra[1], max(0, width/2), "…")
 	left := ansi.Truncate(extra[0], max(0, width-lipgloss.Width(right)-1), "…")
 	gap := max(0, width-lipgloss.Width(left)-lipgloss.Width(right))

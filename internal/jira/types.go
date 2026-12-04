@@ -23,10 +23,10 @@ type Issue struct {
 	Assignee Option
 	Type     string
 	Priority string
-	// Extra holds the values, as text, of the board's card fields in the
+	// Extra holds the values, as text, of the board's extra fields in the
 	// board's order. A field this issue hasn't set, or that the board doesn't
 	// have, is empty.
-	Extra [MaxCardFields]string
+	Extra [MaxExtraFields]string
 }
 
 // IssueType is a kind of issue that can be created in a project.
@@ -56,8 +56,11 @@ type Board struct {
 	Type    string
 	Project string
 	Columns []Column
-	// CardFields is how many extra fields the board's cards show.
-	CardFields int
+	// ExtraFields is how many extra fields the board's cards show.
+	ExtraFields int
+	// Warnings are problems with the board's settings, such as extra fields jt
+	// can't show.
+	Warnings []string
 	// QuickFilters are the board's configured quick filters. Assignees has one
 	// filter per person on the loaded issues.
 	QuickFilters []Filter
@@ -95,6 +98,9 @@ type IssueDetail struct {
 	Labels      []string
 	Created     string
 	Updated     string
+	// Extras are all of the board's extra fields the issue has set, as
+	// "name: value" text in the configured order.
+	Extras []string
 }
 
 // Transition is a workflow transition available for an issue.

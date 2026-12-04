@@ -93,7 +93,8 @@ func (f *Backend) Board(project string, boardID int, filterJQL string) (*jira.Bo
 }
 
 // Issue implements the screens' Backend.
-func (f *Backend) Issue(string) (*jira.IssueDetail, error) { return f.Detail, nil }
+// Issue returns the canned detail whichever board is asked for.
+func (f *Backend) Issue(string, int) (*jira.IssueDetail, error) { return f.Detail, nil }
 
 // Comments implements the screens' Backend.
 func (f *Backend) Comments(string) (*jira.CommentList, error) { return f.CommentList, nil }

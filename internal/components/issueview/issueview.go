@@ -29,7 +29,9 @@ import (
 
 // Backend loads issues, their comments and the images in them.
 type Backend interface {
-	Issue(key string) (*jira.IssueDetail, error)
+	// Issue loads an issue with the extra fields of a board. A zero boardID
+	// leaves the choice to the backend.
+	Issue(key string, boardID int) (*jira.IssueDetail, error)
 	Comments(key string) (*jira.CommentList, error)
 	Attachment(id string) ([]byte, error)
 }
@@ -78,11 +80,12 @@ type Model struct {
 	err     error
 }
 
-// Details shows an issue's summary, fields and description.
-func Details(b Backend, issueKey string, md Markdown) *Model {
+// Details shows an issue's summary, fields and description. boardID is the
+// board whose extra fields it shows, or zero to let the backend choose.
+func Details(b Backend, issueKey string, boardID int, md Markdown) *Model {
 	return newModel(b, "Details", issueKey, md,
 		func(b Backend, key string) loadedMsg {
-			d, err := b.Issue(key)
+			d, err := b.Issue(key, boardID)
 			return loadedMsg{issue: d, err: err}
 		},
 		func(m *Model, width int, md Markdown) string { return renderDetail(m.issue, width, md) })
@@ -91,7 +94,7 @@ func Details(b Backend, issueKey string, md Markdown) *Model {
 // LoadedDetails shows an issue the caller already loaded. Init doesn't fetch
 // it again, and Reload still does.
 func LoadedDetails(b Backend, detail *jira.IssueDetail, md Markdown) *Model {
-	m := Details(b, detail.Key, md)
+	m := Details(b, detail.Key, 0, md)
 	m.issue, m.loading = detail, false
 	return m
 }

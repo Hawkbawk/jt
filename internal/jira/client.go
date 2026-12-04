@@ -47,8 +47,16 @@ type Client struct {
 	// attachments is each issue's attachment list as of the last time it was
 	// fetched, for matching the media in its comments.
 	attachments map[string]cachedAttachments
-	// siteFields is every field on the site, for finding card fields by name.
+	// siteFields is every field on the site, for finding extra fields by name.
 	siteFields []siteField
+	// extraBoard is the last board loaded. It breaks ties when a project has
+	// several boards with extra fields. It's zero until a board loads.
+	extraBoard int
+	// projectBoards is the IDs of each project's boards, for finding the
+	// board whose extra fields an issue shows.
+	projectBoards map[string][]int
+	// warnedBoards are the boards whose extra field warnings were already returned.
+	warnedBoards map[int]bool
 }
 
 // New builds a client from jt's Jira settings and the API token. It signs in
@@ -181,10 +189,13 @@ func (c *Client) Board(project string, boardID int, filterJQL string) (*Board, e
 		return nil, err
 	}
 
-	extra, err := c.cardFields(info.ID)
+	extra, warnings, err := c.extraFields(info.ID)
 	if err != nil {
 		return nil, err
 	}
+	c.mu.Lock()
+	c.extraBoard = info.ID
+	c.mu.Unlock()
 	issues, err := c.boardIssues(info.ID, combineJQL(boardJQL(info.Type), filterJQL), extra)
 	if err != nil {
 		return nil, err
@@ -195,7 +206,7 @@ func (c *Client) Board(project string, boardID int, filterJQL string) (*Board, e
 
 	return &Board{
 		ID: info.ID, Name: info.Name, Type: info.Type, Project: project, Columns: cols,
-		CardFields: len(extra), QuickFilters: quick, Assignees: AssigneeFilters(issues),
+		ExtraFields: min(len(extra), MaxExtraFields), Warnings: warnings, QuickFilters: quick, Assignees: AssigneeFilters(issues),
 	}, nil
 }
 
@@ -263,7 +274,7 @@ func (f issueFields) toIssue() Issue {
 	return iss
 }
 
-func (c *Client) boardIssues(boardID int, jql string, extra []cardField) ([]Issue, error) {
+func (c *Client) boardIssues(boardID int, jql string, extra []extraField) ([]Issue, error) {
 	fields := []string{"summary", "status", "assignee", "issuetype", "priority"}
 	for _, f := range extra {
 		fields = append(fields, f.id)
@@ -322,10 +333,11 @@ func (c *Client) Search(jql string) ([]Issue, error) {
 	return out, nil
 }
 
-// Issue fetches an issue with its description. The same request returns the
-// attachments and the rendered description that images in the description are
-// matched against.
-func (c *Client) Issue(key string) (*IssueDetail, error) {
+// Issue fetches an issue with its description and the extra fields of the
+// board it was opened from. A zero boardID picks one of the issue's project's
+// boards. The same request returns the attachments and the rendered
+// description that images in the description are matched against.
+func (c *Client) Issue(key string, boardID int) (*IssueDetail, error) {
 	var res struct {
 		Key    string `json:"key"`
 		Fields struct {
@@ -355,9 +367,29 @@ func (c *Client) Issue(key string) (*IssueDetail, error) {
 			Description string `json:"description"`
 		} `json:"renderedFields"`
 	}
-	path := "/issue/" + url.PathEscape(key) +
-		"?fields=summary,status,assignee,issuetype,priority,reporter,description,labels,created,updated,attachment&expand=renderedFields"
-	if err := c.getJSON(c.jc.Get, path, &res); err != nil {
+	if boardID == 0 {
+		boardID = c.issueBoard(key)
+	}
+	extra, _, err := c.extraFields(boardID)
+	if err != nil {
+		return nil, err
+	}
+	fieldList := []string{"summary", "status", "assignee", "issuetype", "priority", "reporter", "description", "labels", "created", "updated", "attachment"}
+	for _, f := range extra {
+		fieldList = append(fieldList, f.id)
+	}
+	path := "/issue/" + url.PathEscape(key) + "?fields=" + strings.Join(fieldList, ",") + "&expand=renderedFields"
+	var raw json.RawMessage
+	if err := c.getJSON(c.jc.Get, path, &raw); err != nil {
+		return nil, err
+	}
+	if err := json.Unmarshal(raw, &res); err != nil {
+		return nil, err
+	}
+	var values struct {
+		Fields map[string]json.RawMessage `json:"fields"`
+	}
+	if err := json.Unmarshal(raw, &values); err != nil {
 		return nil, err
 	}
 	f := res.Fields
@@ -375,6 +407,7 @@ func (c *Client) Issue(key string) (*IssueDetail, error) {
 		Labels:      f.Labels,
 		Created:     formatTime(f.Created),
 		Updated:     formatTime(f.Updated),
+		Extras:      detailExtras(values.Fields, extra),
 	}
 	if f.Assignee != nil {
 		d.Assignee = Option{Name: f.Assignee.DisplayName}
@@ -386,6 +419,58 @@ func (c *Client) Issue(key string) (*IssueDetail, error) {
 		d.Reporter = f.Reporter.DisplayName
 	}
 	return d, nil
+}
+
+// issueBoard picks the board whose extra fields an issue shows: one of its
+// project's boards that has extra fields set. The default board wins, then the
+// last board loaded, then the lowest ID. It returns zero when no board
+// qualifies, including when the boards can't be listed, since the extra fields
+// are optional.
+func (c *Client) issueBoard(issueKey string) int {
+	c.mu.Lock()
+	configured := slices.Sorted(maps.Keys(c.cfg.ExtraFields))
+	defaultBoard, lastBoard := c.cfg.BoardID, c.extraBoard
+	c.mu.Unlock()
+	if len(configured) == 0 {
+		return 0
+	}
+	project, _, _ := strings.CutLast(issueKey, "-")
+	ids, err := c.boardIDs(project)
+	if err != nil {
+		return 0
+	}
+	candidates := slices.DeleteFunc(configured, func(id int) bool { return !slices.Contains(ids, id) })
+	for _, preferred := range []int{defaultBoard, lastBoard} {
+		if slices.Contains(candidates, preferred) {
+			return preferred
+		}
+	}
+	return cmp.Or(candidates...)
+}
+
+// boardIDs lists the IDs of a project's boards, fetching them once.
+func (c *Client) boardIDs(project string) ([]int, error) {
+	c.mu.Lock()
+	ids, ok := c.projectBoards[project]
+	c.mu.Unlock()
+	if ok {
+		return ids, nil
+	}
+	boards, err := c.boards(project)
+	if err != nil {
+		return nil, err
+	}
+	ids = make([]int, len(boards))
+	for i, b := range boards {
+		ids[i] = b.ID
+	}
+	c.mu.Lock()
+	if c.projectBoards == nil {
+		c.projectBoards = map[string][]int{}
+	}
+	c.projectBoards[project] = ids
+	c.mu.Unlock()
+	return ids, nil
 }
 
 // Comments fetches the newest comments on an issue, newest first, along with

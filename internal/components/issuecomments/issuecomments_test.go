@@ -21,7 +21,9 @@ type fakeBackend struct {
 	addErr error
 }
 
-func (f *fakeBackend) Issue(string) (*jira.IssueDetail, error) { return &jira.IssueDetail{}, nil }
+func (f *fakeBackend) Issue(string, int) (*jira.IssueDetail, error) {
+	return &jira.IssueDetail{}, nil
+}
 
 func (f *fakeBackend) Comments(string) (*jira.CommentList, error) { return f.list, nil }
 

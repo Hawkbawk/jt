@@ -2,13 +2,15 @@ package jira
 
 import (
 	"encoding/json"
+	"fmt"
 	"slices"
 	"strconv"
 	"strings"
 )
 
-// MaxCardFields caps how many extra fields a board's cards show.
-const MaxCardFields = 2
+// MaxExtraFields caps how many extra fields a board's cards show. The issue
+// view shows all of them.
+const MaxExtraFields = 2
 
 // siteField is a field defined on the Jira site. Schema is nil for a few
 // system fields, such as parent.
@@ -18,59 +20,74 @@ type siteField struct {
 	Schema *fieldSchema `json:"schema"`
 }
 
-// cardField is an extra field shown on a board's cards, with how to turn its
+// extraField is an extra field shown on a board's cards, with how to turn its
 // value into text.
-type cardField struct {
+type extraField struct {
 	id, name string
 	format   func(json.RawMessage) string
 }
 
-// cardFields resolves the field names set for a board to the fields jt can
-// show. The site's fields are fetched once, and only when a board has names
-// set.
-func (c *Client) cardFields(boardID int) ([]cardField, error) {
+// extraFields resolves the field names set for a board to the fields jt can
+// show, with warnings about names it can't. The site's fields are fetched
+// once, and only when a board has names set. A board's warnings are returned
+// once per session.
+func (c *Client) extraFields(boardID int) ([]extraField, []string, error) {
 	c.mu.Lock()
-	names := c.cfg.CardFields[boardID]
+	names := c.cfg.ExtraFields[boardID]
 	fields := c.siteFields
 	c.mu.Unlock()
 	if len(names) == 0 {
-		return nil, nil
+		return nil, nil, nil
 	}
 	if fields == nil {
 		if err := c.getJSON(c.jc.Get, "/field", &fields); err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		c.mu.Lock()
 		c.siteFields = fields
 		c.mu.Unlock()
 	}
-	return resolveCardFields(names, fields), nil
+	resolved, warnings := resolveExtraFields(names, fields)
+
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.warnedBoards[boardID] {
+		warnings = nil
+	} else if len(warnings) > 0 {
+		if c.warnedBoards == nil {
+			c.warnedBoards = map[int]bool{}
+		}
+		c.warnedBoards[boardID] = true
+	}
+	return resolved, warnings, nil
 }
 
-// resolveCardFields matches each name to the first field with that name,
-// ignoring case. Unknown names and fields jt can't show are skipped, and at
-// most MaxCardFields are kept.
-func resolveCardFields(names []string, fields []siteField) []cardField {
-	var out []cardField
+// resolveExtraFields matches each name to the first field with that name,
+// ignoring case. Names that match no field and fields jt can't show are left
+// out, each with a warning.
+func resolveExtraFields(names []string, fields []siteField) ([]extraField, []string) {
+	var out []extraField
+	var warnings []string
 	for _, name := range names {
 		i := slices.IndexFunc(fields, func(f siteField) bool { return strings.EqualFold(f.Name, name) })
 		if i < 0 {
+			warnings = append(warnings, fmt.Sprintf("No field named %q.", name))
 			continue
 		}
 		f := fields[i]
-		if format := cardFormat(f.ID, f.Schema); format != nil {
-			out = append(out, cardField{id: f.ID, name: f.Name, format: format})
+		format := extraFormat(f.ID, f.Schema)
+		if format == nil {
+			warnings = append(warnings, fmt.Sprintf("Can't show %q because its type isn't supported.", name))
+			continue
 		}
-		if len(out) == MaxCardFields {
-			break
-		}
+		out = append(out, extraField{id: f.ID, name: f.Name, format: format})
 	}
-	return out
+	return out, warnings
 }
 
-// cardFormat returns how to show a field's value on a card, or nil when jt
+// extraFormat returns how to show a field's value on a card, or nil when jt
 // can't show its type.
-func cardFormat(id string, s *fieldSchema) func(json.RawMessage) string {
+func extraFormat(id string, s *fieldSchema) func(json.RawMessage) string {
 	if id == "parent" {
 		return decoded(parentSummary)
 	}
@@ -154,9 +171,21 @@ func parentSummary(p parentValue) string { return p.Fields.Summary }
 
 func optionName(v optionValue) string { return v.option().Name }
 
-// decodeBoardIssue reads an issue and the values of the board's card fields
+// detailExtras returns the values of extra fields an issue has set, as
+// "name: value" in the fields' order.
+func detailExtras(fields map[string]json.RawMessage, extra []extraField) []string {
+	var out []string
+	for _, cf := range extra {
+		if v := cf.format(fields[cf.id]); v != "" {
+			out = append(out, cf.name+": "+v)
+		}
+	}
+	return out
+}
+
+// decodeBoardIssue reads an issue and the values of the board's extra fields
 // it has set.
-func decodeBoardIssue(raw json.RawMessage, extra []cardField) (Issue, error) {
+func decodeBoardIssue(raw json.RawMessage, extra []extraField) (Issue, error) {
 	var f issueFields
 	if err := json.Unmarshal(raw, &f); err != nil {
 		return Issue{}, err
@@ -171,7 +200,7 @@ func decodeBoardIssue(raw json.RawMessage, extra []cardField) (Issue, error) {
 	if err := json.Unmarshal(raw, &values); err != nil {
 		return Issue{}, err
 	}
-	for i, cf := range extra {
+	for i, cf := range extra[:min(len(extra), MaxExtraFields)] {
 		if v := cf.format(values.Fields[cf.id]); v != "" {
 			iss.Extra[i] = cf.name + ": " + v
 		}

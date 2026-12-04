@@ -26,21 +26,27 @@ func siteFields(t *testing.T) []siteField {
 	return fields
 }
 
-func TestResolveCardFields(t *testing.T) {
+func TestResolveExtraFields(t *testing.T) {
 	fields := siteFields(t)
-	got := resolveCardFields([]string{"missing", "time to resolution", "team", "Reviewers", "Notes", "Points"}, fields)
+	got, warnings := resolveExtraFields([]string{"missing", "time to resolution", "team", "Reviewers", "Notes", "Points"}, fields)
 	var ids []string
 	for _, f := range got {
 		ids = append(ids, f.id)
 	}
-	// Unknown and unshowable names are skipped, the first Team wins, and only
-	// two are kept.
-	if want := []string{"customfield_1", "customfield_3"}; !reflect.DeepEqual(ids, want) {
+	// Unknown and unshowable names are skipped and the first Team wins.
+	if want := []string{"customfield_1", "customfield_3", "customfield_4", "customfield_6"}; !reflect.DeepEqual(ids, want) {
 		t.Errorf("ids = %v, want %v", ids, want)
+	}
+	wantWarnings := []string{
+		`No field named "missing".`,
+		`Can't show "time to resolution" because its type isn't supported.`,
+	}
+	if !reflect.DeepEqual(warnings, wantWarnings) {
+		t.Errorf("warnings = %q, want %q", warnings, wantWarnings)
 	}
 }
 
-func TestDecodeBoardIssueReadsCardFields(t *testing.T) {
+func TestDecodeBoardIssueReadsExtraFields(t *testing.T) {
 	fields := siteFields(t)
 	raw := json.RawMessage(`{"key": "A-1", "fields": {
 		"summary": "Do it", "status": {"id": "3", "name": "In Progress"},
@@ -50,7 +56,7 @@ func TestDecodeBoardIssueReadsCardFields(t *testing.T) {
 
 	tests := []struct {
 		names []string
-		want  [MaxCardFields]string
+		want  [MaxExtraFields]string
 	}{
 		{[]string{"Team", "Reviewers"}, [2]string{"Team: Blue", "Reviewers: Sam Example, Alex Sample"}},
 		// An unset field keeps its place.
@@ -58,7 +64,7 @@ func TestDecodeBoardIssueReadsCardFields(t *testing.T) {
 		{[]string{"Team"}, [2]string{"Team: Blue", ""}},
 	}
 	for _, tt := range tests {
-		iss, err := decodeBoardIssue(raw, resolveCardFields(tt.names, fields))
+		iss, err := decodeBoardIssue(raw, resolvedExtraFields(tt.names, fields))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -66,4 +72,9 @@ func TestDecodeBoardIssueReadsCardFields(t *testing.T) {
 			t.Errorf("%v: issue = %+v", tt.names, iss)
 		}
 	}
+}
+
+func resolvedExtraFields(names []string, fields []siteField) []extraField {
+	got, _ := resolveExtraFields(names, fields)
+	return got
 }
