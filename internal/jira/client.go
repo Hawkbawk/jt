@@ -196,7 +196,7 @@ func (c *Client) Board(project string, boardID int, filterJQL string) (*Board, e
 	c.mu.Lock()
 	c.extraBoard = info.ID
 	c.mu.Unlock()
-	issues, err := c.boardIssues(info.ID, combineJQL(boardJQL(info.Type), filterJQL), extra)
+	issues, err := c.boardIssues(info.ID, combineJQL(boardJQL(info.Type), filterJQL), extra[:min(len(extra), MaxExtraFields)])
 	if err != nil {
 		return nil, err
 	}
@@ -407,7 +407,7 @@ func (c *Client) Issue(key string, boardID int) (*IssueDetail, error) {
 		Labels:      f.Labels,
 		Created:     formatTime(f.Created),
 		Updated:     formatTime(f.Updated),
-		Extras:      detailExtras(values.Fields, extra),
+		Extra:       extraValues(values.Fields, extra),
 	}
 	if f.Assignee != nil {
 		d.Assignee = Option{Name: f.Assignee.DisplayName}

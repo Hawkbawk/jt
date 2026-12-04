@@ -171,14 +171,12 @@ func parentSummary(p parentValue) string { return p.Fields.Summary }
 
 func optionName(v optionValue) string { return v.option().Name }
 
-// detailExtras returns the values of extra fields an issue has set, as
-// "name: value" in the fields' order.
-func detailExtras(fields map[string]json.RawMessage, extra []extraField) []string {
-	var out []string
-	for _, cf := range extra {
-		if v := cf.format(fields[cf.id]); v != "" {
-			out = append(out, cf.name+": "+v)
-		}
+// extraValues reads the value of each extra field, in order. A field the issue
+// hasn't set keeps its place with an empty Value.
+func extraValues(fields map[string]json.RawMessage, extra []extraField) []ExtraValue {
+	out := make([]ExtraValue, len(extra))
+	for i, cf := range extra {
+		out[i] = ExtraValue{Name: cf.name, Value: cf.format(fields[cf.id])}
 	}
 	return out
 }
@@ -200,10 +198,6 @@ func decodeBoardIssue(raw json.RawMessage, extra []extraField) (Issue, error) {
 	if err := json.Unmarshal(raw, &values); err != nil {
 		return Issue{}, err
 	}
-	for i, cf := range extra[:min(len(extra), MaxExtraFields)] {
-		if v := cf.format(values.Fields[cf.id]); v != "" {
-			iss.Extra[i] = cf.name + ": " + v
-		}
-	}
+	iss.Extra = extraValues(values.Fields, extra)
 	return iss, nil
 }

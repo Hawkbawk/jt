@@ -18,7 +18,7 @@ func TestCardWidth(t *testing.T) {
 }
 
 func TestCardFooterSplitsExtraFields(t *testing.T) {
-	iss := jira.Issue{Key: "A-1", Summary: "x", Extra: [2]string{"Team: Blue", "Owner: Sam Example"}}
+	iss := jira.Issue{Key: "A-1", Summary: "x", Extra: []jira.ExtraValue{{Name: "Team", Value: "Blue"}, {Name: "Owner", Value: "Sam Example"}}}
 	c := ansi.Strip(renderCard(iss, false, 40, footerLines))
 	if h := lipgloss.Height(c); h != cardHeight+footerLines {
 		t.Errorf("height = %d\n%s", h, c)
@@ -29,7 +29,7 @@ func TestCardFooterSplitsExtraFields(t *testing.T) {
 		t.Errorf("footer should hold the first field left and the second right\n%s", c)
 	}
 
-	right := jira.Issue{Key: "A-3", Summary: "x", Extra: [2]string{"", "Owner: Sam Example"}}
+	right := jira.Issue{Key: "A-3", Summary: "x", Extra: []jira.ExtraValue{{Name: "Team"}, {Name: "Owner", Value: "Sam Example"}}}
 	lines = strings.Split(ansi.Strip(renderCard(right, false, 40, footerLines)), "\n")
 	if f := lines[len(lines)-2]; !strings.HasPrefix(f, "│ ") || !strings.HasSuffix(f, "Owner: Sam Example │") {
 		t.Errorf("lone second field should stay right: %q", f)

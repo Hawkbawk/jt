@@ -23,10 +23,25 @@ type Issue struct {
 	Assignee Option
 	Type     string
 	Priority string
-	// Extra holds the values, as text, of the board's extra fields in the
-	// board's order. A field this issue hasn't set, or that the board doesn't
-	// have, is empty.
-	Extra [MaxExtraFields]string
+	// Extra holds the board's extra fields in the board's order, one entry per
+	// field loaded. A field this issue hasn't set has an empty Value.
+	// The extra fields contained here depend on the board
+	// this issue is being viewed from and the user config.
+	Extra []ExtraValue
+}
+
+// ExtraValue is the text value of one of a board's extra fields on an issue.
+type ExtraValue struct {
+	Name  string
+	Value string
+}
+
+// String shows the value as "name: value", or as nothing when it's unset.
+func (e ExtraValue) String() string {
+	if e.Value == "" {
+		return ""
+	}
+	return e.Name + ": " + e.Value
 }
 
 // IssueType is a kind of issue that can be created in a project.
@@ -98,9 +113,6 @@ type IssueDetail struct {
 	Labels      []string
 	Created     string
 	Updated     string
-	// Extras are all of the board's extra fields the issue has set, as
-	// "name: value" text in the configured order.
-	Extras []string
 }
 
 // Transition is a workflow transition available for an issue.

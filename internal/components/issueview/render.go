@@ -54,9 +54,10 @@ func renderDetail(d *jira.IssueDetail, width int, md Markdown) string {
 		field("Created", d.Created), field("Updated", d.Updated),
 		field("Labels", strings.Join(d.Labels, ", ")),
 	}
-	for _, e := range d.Extras {
-		label, value, _ := strings.Cut(e, ": ")
-		fields = append(fields, field(label, value))
+	for _, e := range d.Extra {
+		if e.Value != "" {
+			fields = append(fields, field(e.Name, e.Value))
+		}
 	}
 	b.WriteString(flow(fields, styles.Dim().Render(" · "), width))
 	b.WriteString("\n\n")

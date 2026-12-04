@@ -117,10 +117,17 @@ func renderCard(iss jira.Issue, selected bool, width, footer int) string {
 }
 
 // footerLine puts the first extra field on the left and the second on the
-// right edge, whichever of them are set.
-func footerLine(extra [jira.MaxExtraFields]string, width int) string {
-	right := ansi.Truncate(extra[1], max(0, width/2), "…")
-	left := ansi.Truncate(extra[0], max(0, width-lipgloss.Width(right)-1), "…")
+// right edge, whichever of them are set. Any fields past the second are ignored.
+func footerLine(extra []jira.ExtraValue, width int) string {
+	var first, second jira.ExtraValue
+	if len(extra) > 0 {
+		first = extra[0]
+	}
+	if len(extra) > 1 {
+		second = extra[1]
+	}
+	right := ansi.Truncate(second.String(), max(0, width/2), "…")
+	left := ansi.Truncate(first.String(), max(0, width-lipgloss.Width(right)-1), "…")
 	gap := max(0, width-lipgloss.Width(left)-lipgloss.Width(right))
 	return styles.Dim().Render(left + strings.Repeat(" ", gap) + right)
 }

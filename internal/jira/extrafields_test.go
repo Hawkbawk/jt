@@ -56,19 +56,19 @@ func TestDecodeBoardIssueReadsExtraFields(t *testing.T) {
 
 	tests := []struct {
 		names []string
-		want  [MaxExtraFields]string
+		want  []ExtraValue
 	}{
-		{[]string{"Team", "Reviewers"}, [2]string{"Team: Blue", "Reviewers: Sam Example, Alex Sample"}},
+		{[]string{"Team", "Reviewers"}, []ExtraValue{{"Team", "Blue"}, {"Reviewers", "Sam Example, Alex Sample"}}},
 		// An unset field keeps its place.
-		{[]string{"Started", "Reviewers"}, [2]string{"", "Reviewers: Sam Example, Alex Sample"}},
-		{[]string{"Team"}, [2]string{"Team: Blue", ""}},
+		{[]string{"Started", "Reviewers"}, []ExtraValue{{"Started", ""}, {"Reviewers", "Sam Example, Alex Sample"}}},
+		{[]string{"Team"}, []ExtraValue{{"Team", "Blue"}}},
 	}
 	for _, tt := range tests {
 		iss, err := decodeBoardIssue(raw, resolvedExtraFields(tt.names, fields))
 		if err != nil {
 			t.Fatal(err)
 		}
-		if iss.Key != "A-1" || iss.StatusID != "3" || iss.Extra != tt.want {
+		if iss.Key != "A-1" || iss.StatusID != "3" || !reflect.DeepEqual(iss.Extra, tt.want) {
 			t.Errorf("%v: issue = %+v", tt.names, iss)
 		}
 	}
