@@ -29,18 +29,21 @@ type issueEditMeta struct {
 }
 
 type fieldMeta struct {
-	Required bool   `json:"required"`
-	Name     string `json:"name"`
-	Schema   struct {
-		Type   string `json:"type"`
-		Items  string `json:"items"`
-		Custom string `json:"custom"`
-	} `json:"schema"`
-	Operations    []string `json:"operations"`
+	Required      bool        `json:"required"`
+	Name          string      `json:"name"`
+	Schema        fieldSchema `json:"schema"`
+	Operations    []string    `json:"operations"`
 	AllowedValues []struct {
 		optionValue
 		Archived bool `json:"archived"`
 	} `json:"allowedValues"`
+}
+
+// fieldSchema is the type of a field's value.
+type fieldSchema struct {
+	Type   string `json:"type"`
+	Items  string `json:"items"`
+	Custom string `json:"custom"`
 }
 
 // optionValue is how Jira sends a select option, which is named by one of

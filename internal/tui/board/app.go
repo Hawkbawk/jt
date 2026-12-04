@@ -3,6 +3,8 @@
 package board
 
 import (
+	"strings"
+
 	"charm.land/bubbles/v2/key"
 	"charm.land/bubbles/v2/spinner"
 	tea "charm.land/bubbletea/v2"
@@ -157,6 +159,9 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 	case boardLoadedMsg:
 		m.board.update(msg)
+		if msg.err == nil && msg.board != nil && len(msg.board.Warnings) > 0 && msg.project == m.board.project {
+			return m, m.Notify(styles.Warn().Render("extra_fields: "+strings.Join(msg.board.Warnings, " ")), screen.StatusTime)
+		}
 		return m, nil
 
 	case filterpicker.SelectedMsg:
@@ -249,7 +254,7 @@ func (m Model) handleBoardKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		return m, nil
 	}
 	if key.Matches(msg, keys.Get().Accept) {
-		return m, m.actions.View(*sel)
+		return m, m.actions.View(*sel, m.board.nav.board.ID)
 	}
-	return m, m.actions.Handle(msg, *sel)
+	return m, m.actions.Handle(msg, *sel, m.board.nav.board.ID)
 }

@@ -31,7 +31,9 @@ func (f fakeBackend) Attachment(id string) ([]byte, error) {
 	return nil, errors.New("no such attachment")
 }
 
-func (f fakeBackend) Issue(string) (*jira.IssueDetail, error) { return f.detail, f.err }
+func (f fakeBackend) Issue(string, int) (*jira.IssueDetail, error) {
+	return f.detail, f.err
+}
 
 func (f fakeBackend) Comments(string) (*jira.CommentList, error) { return f.comments, f.err }
 
@@ -70,7 +72,7 @@ func press(m *Model, k string) {
 func view(m *Model) string { return ansi.Strip(m.View().Content) }
 
 func TestStartsLoading(t *testing.T) {
-	m := sized(Details(fakeBackend{detail: detail()}, "T-1", plain), 40, 10)
+	m := sized(Details(fakeBackend{detail: detail()}, "T-1", 0, plain), 40, 10)
 	if !m.Loading() || m.Ready() || !strings.Contains(view(m), "Loading") {
 		t.Fatal("a new model should be loading")
 	}
@@ -79,7 +81,7 @@ func TestStartsLoading(t *testing.T) {
 func TestLoadShowsDetailsAndRerendersOnResize(t *testing.T) {
 	var widths []int
 	md := func(s string, w int) string { widths = append(widths, w); return s }
-	m := sized(Details(fakeBackend{detail: detail()}, "T-1", md), 40, 10)
+	m := sized(Details(fakeBackend{detail: detail()}, "T-1", 0, md), 40, 10)
 	loaded(m)
 	sized(m, 30, 10)
 	if m.Loading() || !m.Ready() || len(widths) != 2 || widths[0] != 40 || widths[1] != 30 {
@@ -111,7 +113,7 @@ func TestNoComments(t *testing.T) {
 }
 
 func TestLoadErrorIsShown(t *testing.T) {
-	m := sized(Details(fakeBackend{err: errors.New("boom")}, "T-1", plain), 40, 10)
+	m := sized(Details(fakeBackend{err: errors.New("boom")}, "T-1", 0, plain), 40, 10)
 	loaded(m)
 	if v := view(m); m.Ready() || !strings.Contains(v, "Error: boom") {
 		t.Fatalf("unexpected error view:\n%s", v)
@@ -119,7 +121,7 @@ func TestLoadErrorIsShown(t *testing.T) {
 }
 
 func TestScrollKeys(t *testing.T) {
-	m := sized(Details(fakeBackend{detail: detail()}, "T-1", plain), 40, 10)
+	m := sized(Details(fakeBackend{detail: detail()}, "T-1", 0, plain), 40, 10)
 	loaded(m)
 	press(m, "G")
 	if m.ScrollPercent() != 1 {
@@ -132,7 +134,7 @@ func TestScrollKeys(t *testing.T) {
 }
 
 func TestViewFillsTheAreaItIsSizedFor(t *testing.T) {
-	m := sized(Details(fakeBackend{detail: detail()}, "T-1", plain), 40, 20)
+	m := sized(Details(fakeBackend{detail: detail()}, "T-1", 0, plain), 40, 20)
 	loaded(m)
 	if h := strings.Count(m.View().Content, "\n") + 1; h != 20 {
 		t.Fatalf("view should fill the area, got %d lines", h)
@@ -140,7 +142,7 @@ func TestViewFillsTheAreaItIsSizedFor(t *testing.T) {
 }
 
 func TestSpinnerStopsWhenIdleAndRestarts(t *testing.T) {
-	m := loaded(Details(fakeBackend{detail: detail()}, "T-1", plain))
+	m := loaded(Details(fakeBackend{detail: detail()}, "T-1", 0, plain))
 	if cmd := m.SetBusy(true); cmd == nil {
 		t.Fatal("becoming busy should restart the spinner")
 	}
@@ -219,7 +221,7 @@ func TestExtractMarksStripsThemAndFindsTheirLines(t *testing.T) {
 
 func TestImageLinkFallsBackToTextWithoutSupport(t *testing.T) {
 	supported(t, false)
-	m := loaded(sized(Details(withImage(nil), "T-1", plain), 40, 20))
+	m := loaded(sized(Details(withImage(nil), "T-1", 0, plain), 40, 20))
 	if got := view(m); !strings.Contains(got, "[attachment]") || !strings.Contains(got, "before") || !strings.Contains(got, "after") {
 		t.Errorf("view = %q", got)
 	}
@@ -231,7 +233,7 @@ func TestImageLinkFallsBackToTextWithoutSupport(t *testing.T) {
 func TestImageReplacesLinkOnceLoaded(t *testing.T) {
 	supported(t, true)
 	t.Cleanup(func() { imageStore.reset() })
-	m := loaded(sized(Details(withImage(map[string][]byte{"img-1": pngFile(t)}), "T-1", plain), 40, 20))
+	m := loaded(sized(Details(withImage(map[string][]byte{"img-1": pngFile(t)}), "T-1", 0, plain), 40, 20))
 	if got := view(m); !strings.Contains(got, "Loading image") {
 		t.Fatalf("expected a loading hint, got %q", got)
 	}
@@ -251,7 +253,7 @@ func TestImageReplacesLinkOnceLoaded(t *testing.T) {
 
 func TestImageThatFailsToLoadStaysText(t *testing.T) {
 	supported(t, true)
-	m := loaded(sized(Details(withImage(nil), "T-1", plain), 40, 20))
+	m := loaded(sized(Details(withImage(nil), "T-1", 0, plain), 40, 20))
 	m.Update(m.loadImage("img-1")())
 	if got := view(m); !strings.Contains(got, "[attachment]") {
 		t.Errorf("view = %q", got)
@@ -267,7 +269,7 @@ func farImage(files map[string][]byte) fakeBackend {
 func TestImagesLoadWhenScrolledNear(t *testing.T) {
 	supported(t, true)
 	t.Cleanup(func() { imageStore.reset() })
-	m := loaded(sized(Details(farImage(map[string][]byte{"img-1": pngFile(t)}), "T-1", plain), 40, 20))
+	m := loaded(sized(Details(farImage(map[string][]byte{"img-1": pngFile(t)}), "T-1", 0, plain), 40, 20))
 	if len(m.images) != 0 {
 		t.Fatalf("asked for an image far off screen: %v", m.images)
 	}
@@ -281,8 +283,8 @@ func TestModalsPlaceTheSameImageUnderTheirOwnIDs(t *testing.T) {
 	supported(t, true)
 	t.Cleanup(func() { imageStore.reset() })
 	files := map[string][]byte{"img-1": pngFile(t)}
-	a := loaded(sized(Details(withImage(files), "T-1", plain), 40, 20))
-	b := loaded(sized(Details(withImage(files), "T-1", plain), 80, 40))
+	a := loaded(sized(Details(withImage(files), "T-1", 0, plain), 40, 20))
+	b := loaded(sized(Details(withImage(files), "T-1", 0, plain), 80, 40))
 	a.Update(a.loadImage("img-1")())
 	b.Update(b.loadImage("img-1")())
 	pa, pb := a.placed["img-1"], b.placed["img-1"]
@@ -298,14 +300,21 @@ func TestImageLoadedForAClosedModalIsSentByTheNext(t *testing.T) {
 	supported(t, true)
 	t.Cleanup(func() { imageStore.reset() })
 	files := map[string][]byte{"img-1": pngFile(t)}
-	closed := loaded(sized(Details(withImage(files), "T-1", plain), 40, 20))
+	closed := loaded(sized(Details(withImage(files), "T-1", 0, plain), 40, 20))
 	closed.loadImage("img-1")()
 
-	next := loaded(sized(Details(withImage(files), "T-1", plain), 40, 20))
+	next := loaded(sized(Details(withImage(files), "T-1", 0, plain), 40, 20))
 	next.pending = nil
 	next.images["img-1"] = &imageState{}
 	next.imageLoaded(next.loadImage("img-1")().(imageMsg))
 	if len(next.pending) != 2 || !strings.HasPrefix(next.pending[0], "\x1b_G") {
 		t.Errorf("image wasn't uploaded by the modal that showed it: %q", next.pending)
+	}
+}
+
+func TestFlowWrapsBetweenFields(t *testing.T) {
+	got := ansi.Strip(flow([]string{"aaaa", "bbbb", "cccc"}, " · ", 11))
+	if want := "aaaa · bbbb\ncccc"; got != want {
+		t.Errorf("flow = %q, want %q", got, want)
 	}
 }

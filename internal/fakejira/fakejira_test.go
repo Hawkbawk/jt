@@ -1,6 +1,7 @@
 package fakejira_test
 
 import (
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -31,7 +32,7 @@ func TestBoardLoadsAndMovesPersist(t *testing.T) {
 	if err := f.Transition(iss.Key, ts[0].ID); err != nil {
 		t.Fatal(err)
 	}
-	d, err := f.Issue(iss.Key)
+	d, err := f.Issue(iss.Key, 0)
 	if err != nil || d.Status != ts[0].Name {
 		t.Fatalf("after move: %+v, %v", d, err)
 	}
@@ -97,10 +98,10 @@ func TestSeedRepeatsData(t *testing.T) {
 		}
 		return out
 	}
-	if !slices.Equal(issues(a), issues(b)) {
+	if !reflect.DeepEqual(issues(a), issues(b)) {
 		t.Error("the same seed generated different issues")
 	}
-	if slices.Equal(issues(a), issues(other)) {
+	if reflect.DeepEqual(issues(a), issues(other)) {
 		t.Error("different seeds generated the same issues")
 	}
 }
@@ -118,7 +119,7 @@ func TestGeneratedDataVaries(t *testing.T) {
 			t.Fatal(err)
 		}
 		counts[c.Total] = true
-		d, err := f.Issue(iss.Key)
+		d, err := f.Issue(iss.Key, 0)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -199,7 +200,7 @@ func TestCreateAddsIssue(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	found, err := b.Issue(key)
+	found, err := b.Issue(key, 0)
 	if err != nil || found.Summary != "Broken" || found.Type != "Bug" || found.Status != "To Do" {
 		t.Fatalf("created issue = %+v, err = %v", found, err)
 	}
