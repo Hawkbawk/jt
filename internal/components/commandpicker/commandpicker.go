@@ -24,7 +24,7 @@ import (
 
 // Backend loads the ticket data available to command templates.
 type Backend interface {
-	Issue(key string) (*jira.IssueDetail, error)
+	Issue(key string, boardID int) (*jira.IssueDetail, error)
 	Comments(key string) (*jira.CommentList, error)
 	IssueURL(key string) string
 }
@@ -127,7 +127,7 @@ func (p *Picker) View() tea.View {
 // Load fetches ticket details and comments before rendering the selected command.
 func Load(b Backend, selected tuimsg.CommandSelected) tea.Cmd {
 	return func() tea.Msg {
-		detail, err := b.Issue(selected.Issue.Key)
+		detail, err := b.Issue(selected.Issue.Key, 0)
 		if err != nil {
 			return tuimsg.CommandLoaded{Command: selected.Command, Err: err}
 		}

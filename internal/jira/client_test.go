@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -28,7 +29,7 @@ func TestNewUsesSettingsAndToken(t *testing.T) {
 	defer ts.Close()
 
 	c := New(config.Jira{Server: ts.URL, Login: "me@example.com", Project: "A", BoardID: 3}, "secret")
-	if _, err := c.Issue("A-1"); err != nil {
+	if _, err := c.Issue("A-1", 0); err != nil {
 		t.Fatal(err)
 	}
 	if gotPath != "/rest/api/3/issue/A-1" || gotUser != "me@example.com" || gotPass != "secret" {
@@ -49,7 +50,7 @@ func TestIssueFieldsToIssueHandlesNullFields(t *testing.T) {
 	}
 	got := f.toIssue()
 	want := Issue{Key: "A-1", Summary: "Do it", StatusID: "3", Status: "In Progress", Type: "Bug"}
-	if got != want {
+	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("got %+v", got)
 	}
 }

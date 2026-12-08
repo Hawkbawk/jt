@@ -23,6 +23,25 @@ type Issue struct {
 	Assignee Option
 	Type     string
 	Priority string
+	// Extra holds the board's extra fields in the board's order, one entry per
+	// field loaded. A field this issue hasn't set has an empty Value.
+	// The extra fields contained here depend on the board
+	// this issue is being viewed from and the user config.
+	Extra []ExtraValue
+}
+
+// ExtraValue is the text value of one of a board's extra fields on an issue.
+type ExtraValue struct {
+	Name  string
+	Value string
+}
+
+// String shows the value as "name: value", or as nothing when it's unset.
+func (e ExtraValue) String() string {
+	if e.Value == "" {
+		return ""
+	}
+	return e.Name + ": " + e.Value
 }
 
 // IssueType is a kind of issue that can be created in a project.
@@ -52,6 +71,11 @@ type Board struct {
 	Type    string
 	Project string
 	Columns []Column
+	// ExtraFields is how many extra fields the board's cards show.
+	ExtraFields int
+	// Warnings are problems with the board's settings, such as extra fields jt
+	// can't show.
+	Warnings []string
 	// QuickFilters are the board's configured quick filters. Assignees has one
 	// filter per person on the loaded issues.
 	QuickFilters []Filter

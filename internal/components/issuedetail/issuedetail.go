@@ -20,9 +20,11 @@ type Model struct {
 	Issue *issueview.Model
 }
 
-// New returns a model that loads issueKey and renders its description with md.
-func New(b issueview.Backend, issueKey string, md issueview.Markdown) *Model {
-	return &Model{Issue: issueview.Details(b, issueKey, md)}
+// New returns a model that loads issueKey with the extra fields of board
+// boardID, or of a board the backend chooses when it's zero, and renders its
+// description with md.
+func New(b issueview.Backend, issueKey string, boardID int, md issueview.Markdown) *Model {
+	return &Model{Issue: issueview.Details(b, issueKey, boardID, md)}
 }
 
 // NewLoaded returns a model that shows detail, which the caller already loaded.

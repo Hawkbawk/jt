@@ -3,6 +3,7 @@ package setup
 import (
 	"errors"
 	"path/filepath"
+	"reflect"
 	"testing"
 
 	"charm.land/huh/v2"
@@ -14,7 +15,7 @@ import (
 
 func TestAnswersRoundTripConfig(t *testing.T) {
 	j := config.Jira{Server: "https://x.atlassian.net", Login: "me@x.com", Project: "ABC", BoardID: 4}
-	if got := fromConfig(j).jira(); got != j {
+	if got := fromConfig(j).jira(); !reflect.DeepEqual(got, j) {
 		t.Errorf("got %+v, want %+v", got, j)
 	}
 	a := answers{server: " https://x.atlassian.net ", login: " me@x.com "}
@@ -65,7 +66,7 @@ func TestSave(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if reloaded.Jira != a.jira() {
+	if !reflect.DeepEqual(reloaded.Jira, a.jira()) {
 		t.Errorf("saved %+v, want %+v", reloaded.Jira, a.jira())
 	}
 	if tok, err := config.Token("me@x.com"); err != nil || tok != "secret" {

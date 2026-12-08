@@ -21,6 +21,9 @@ type Jira struct {
 	Project string `mapstructure:"project"`
 	// BoardID is the board to open for Project. Zero picks one.
 	BoardID int `mapstructure:"board_id"`
+	// ExtraFields lists, by board ID, the names of the extra fields that
+	// board's cards show.
+	ExtraFields map[int][]string `mapstructure:"extra_fields"`
 }
 
 // Configured reports whether enough is set to connect.

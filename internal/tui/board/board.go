@@ -15,8 +15,11 @@ import (
 const (
 	minColumnWidth = 28
 	summaryLines   = 2
-	// cardHeight is the border plus a key line and the summary lines.
+	// cardHeight is the border plus a key line and the summary lines, before
+	// the footer.
 	cardHeight = 2 + 1 + summaryLines
+	// footerLines is the line a card's extra fields take.
+	footerLines = 1
 )
 
 // pageStart returns the first index of the page containing cursor.
@@ -38,9 +41,11 @@ func renderBoard(n *boardNav, width, height int) string {
 	first := pageStart(n.col, visibleCols)
 	last := min(len(cols), first+visibleCols)
 
+	// Every card on a board gets the same footer, so they're all one height.
+	footer := min(footerLines, n.board.ExtraFields)
 	rendered := make([]string, 0, last-first)
 	for c := first; c < last; c++ {
-		rendered = append(rendered, renderColumn(cols[c], c == n.col, n.rowIn(c), colWidth, height, c == first && first > 0, c == last-1 && last < len(cols)))
+		rendered = append(rendered, renderColumn(cols[c], c == n.col, n.rowIn(c), colWidth, height, footer, c == first && first > 0, c == last-1 && last < len(cols)))
 	}
 	return lipgloss.JoinHorizontal(lipgloss.Top, rendered...)
 }
@@ -60,7 +65,7 @@ func headerText(col jira.Column, width int, moreLeft, moreRight bool) string {
 	return left + title + strings.Repeat(" ", gap) + right
 }
 
-func renderColumn(col jira.Column, focused bool, row, width, height int, moreLeft, moreRight bool) string {
+func renderColumn(col jira.Column, focused bool, row, width, height, footer int, moreLeft, moreRight bool) string {
 	header := styles.ColumnHeader()
 	if focused {
 		header = styles.FocusedColumnHeader()
@@ -68,7 +73,7 @@ func renderColumn(col jira.Column, focused bool, row, width, height int, moreLef
 	lines := []string{header.Width(width).Render(headerText(col, width-2, moreLeft, moreRight))}
 
 	// Reserve the header and both scroll indicator lines.
-	perPage := max(1, (height-3)/cardHeight)
+	perPage := max(1, (height-3)/(cardHeight+footer))
 	start := pageStart(row, perPage)
 	end := min(len(col.Issues), start+perPage)
 
@@ -78,7 +83,7 @@ func renderColumn(col jira.Column, focused bool, row, width, height int, moreLef
 		lines = append(lines, "")
 	}
 	for i := start; i < end; i++ {
-		lines = append(lines, renderCard(col.Issues[i], focused && i == row, width))
+		lines = append(lines, renderCard(col.Issues[i], focused && i == row, width, footer))
 	}
 	if end < len(col.Issues) {
 		lines = append(lines, styles.Dim().Width(width).Align(lipgloss.Center).Render("▼"))
@@ -87,7 +92,8 @@ func renderColumn(col jira.Column, focused bool, row, width, height int, moreLef
 	return lipgloss.NewStyle().Width(width).Height(height).MaxHeight(height).Render(strings.Join(lines, "\n"))
 }
 
-func renderCard(iss jira.Issue, selected bool, width int) string {
+// renderCard draws an issue's card, with footer lines for its extra fields.
+func renderCard(iss jira.Issue, selected bool, width, footer int) string {
 	style := styles.Card()
 	if selected {
 		style = styles.SelectedCard()
@@ -103,7 +109,27 @@ func renderCard(iss jira.Issue, selected bool, width int) string {
 	gap := max(1, inner-keyWidth-lipgloss.Width(assignee))
 	top := styles.Key().Render(iss.Key) + strings.Repeat(" ", gap) + styles.Dim().Render(assignee)
 
-	return style.Width(width).Render(top + "\n" + clampLines(iss.Summary, inner, summaryLines))
+	body := top + "\n" + clampLines(iss.Summary, inner, summaryLines)
+	if footer > 0 {
+		body += "\n" + footerLine(iss.Extra, inner)
+	}
+	return style.Width(width).Render(body)
+}
+
+// footerLine puts the first extra field on the left and the second on the
+// right edge, whichever of them are set. Any fields past the second are ignored.
+func footerLine(extra []jira.ExtraValue, width int) string {
+	var first, second jira.ExtraValue
+	if len(extra) > 0 {
+		first = extra[0]
+	}
+	if len(extra) > 1 {
+		second = extra[1]
+	}
+	right := ansi.Truncate(second.String(), max(0, width/2), "…")
+	left := ansi.Truncate(first.String(), max(0, width-lipgloss.Width(right)-1), "…")
+	gap := max(0, width-lipgloss.Width(left)-lipgloss.Width(right))
+	return styles.Dim().Render(left + strings.Repeat(" ", gap) + right)
 }
 
 // clampLines word-wraps s to width and keeps at most n lines, padding short

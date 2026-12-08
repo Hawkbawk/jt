@@ -406,7 +406,7 @@ func (m Model) handleResultsKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		if key.Matches(msg, keys.Get().Accept) {
 			msg = tea.KeyPressMsg{Code: 'v', Text: "v"}
 		}
-		if cmd := m.actions.Handle(msg, *sel); cmd != nil {
+		if cmd := m.actions.Handle(msg, *sel, 0); cmd != nil {
 			return m, cmd
 		}
 	}

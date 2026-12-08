@@ -38,7 +38,7 @@ func runView(_ *cobra.Command, args []string) error {
 	if issueKey == "" {
 		return fmt.Errorf("%q isn't an issue key like ABC-123 or an issue number", text)
 	}
-	detail, err := backend.Issue(issueKey)
+	detail, err := backend.Issue(issueKey, 0)
 	if err != nil {
 		return fmt.Errorf("couldn't load %s: %w", issueKey, err)
 	}

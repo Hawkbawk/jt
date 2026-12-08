@@ -174,8 +174,9 @@ func (b *Backend) Board(project string, boardID int, filterJQL string) (*jira.Bo
 	}, nil
 }
 
-// Issue returns an issue with its description.
-func (b *Backend) Issue(key string) (*jira.IssueDetail, error) {
+// Issue returns an issue with its description. The fake has no extra fields,
+// so the board makes no difference.
+func (b *Backend) Issue(key string, _ int) (*jira.IssueDetail, error) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	iss, err := b.issue(key)

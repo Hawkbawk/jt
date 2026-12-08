@@ -53,12 +53,13 @@ func NewIssueActions(b IssueBackend) IssueActions {
 }
 
 // Handle returns the command for msg on the given issue, which for some keys
-// opens a modal. It returns nil for keys that aren't actions.
-func (a IssueActions) Handle(msg tea.KeyPressMsg, iss jira.Issue) tea.Cmd {
+// opens a modal. boardID is the board the issue is shown on, or zero when it
+// isn't on one. It returns nil for keys that aren't actions.
+func (a IssueActions) Handle(msg tea.KeyPressMsg, iss jira.Issue, boardID int) tea.Cmd {
 	b := a.backend
 	switch {
 	case key.Matches(msg, keys.Get().View):
-		return a.View(iss)
+		return a.View(iss, boardID)
 	case key.Matches(msg, keys.Get().Comments):
 		return modal.Open(issuecomments.New(b, iss.Key, a.MD))
 	case key.Matches(msg, keys.Get().Move):
@@ -75,9 +76,9 @@ func (a IssueActions) Handle(msg tea.KeyPressMsg, iss jira.Issue) tea.Cmd {
 	return nil
 }
 
-// View opens the issue in view mode.
-func (a IssueActions) View(iss jira.Issue) tea.Cmd {
-	return modal.Open(issuedetail.New(a.backend, iss.Key, a.MD))
+// View opens the issue in view mode, with the extra fields of board boardID.
+func (a IssueActions) View(iss jira.Issue, boardID int) tea.Cmd {
+	return modal.Open(issuedetail.New(a.backend, iss.Key, boardID, a.MD))
 }
 
 // runAction calls fn with url off the update loop and reports the outcome.
