@@ -105,14 +105,24 @@ type CommentList struct {
 	Total int
 }
 
+// Parent is the issue another issue sits under, such as its epic. URL opens it
+// in the browser.
+type Parent struct {
+	Key     string
+	Summary string
+	URL     string
+}
+
 // IssueDetail is the full view of an issue.
 type IssueDetail struct {
 	Issue
 	Description string
 	Reporter    string
-	Labels      []string
-	Created     string
-	Updated     string
+	// Parent is the zero Parent when the issue has none.
+	Parent  Parent
+	Labels  []string
+	Created string
+	Updated string
 }
 
 // Transition is a workflow transition available for an issue.
