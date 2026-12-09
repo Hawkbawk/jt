@@ -23,7 +23,6 @@ import (
 type Backend interface {
 	SearchUsers(issueKey, query string) ([]jira.Option, error)
 	Assign(key, assigneeID string) error
-	IssueURL(key string) string
 }
 
 // Assigned is what the modal closes with after an assignment. It's a
@@ -130,9 +129,7 @@ func (p *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 }
 
 // Title implements modal.Titled.
-func (p *Model) Title() string {
-	return pane.Title("Assign", p.issueKey, p.backend.IssueURL(p.issueKey))
-}
+func (p *Model) Title() string { return pane.Title("Assign", p.issueKey) }
 
 // Footer implements modal.Footed.
 func (p *Model) Footer() (string, help.KeyMap) {

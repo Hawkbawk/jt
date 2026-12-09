@@ -23,7 +23,6 @@ import (
 type Backend interface {
 	Transitions(iss jira.Issue) ([]jira.Transition, error)
 	Transition(key, transitionID string) error
-	IssueURL(key string) string
 }
 
 // Moved is what the modal closes with after a move. It's a tuimsg.Finished.
@@ -187,9 +186,7 @@ func (p *Model) apply(t jira.Transition) tea.Cmd {
 }
 
 // Title implements modal.Titled.
-func (p *Model) Title() string {
-	return pane.Title("Move", p.issue.Key, p.backend.IssueURL(p.issue.Key))
-}
+func (p *Model) Title() string { return pane.Title("Move", p.issue.Key) }
 
 // Footer implements modal.Footed.
 func (p *Model) Footer() (string, help.KeyMap) {
