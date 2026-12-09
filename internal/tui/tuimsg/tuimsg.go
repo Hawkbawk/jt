@@ -70,6 +70,18 @@ var (
 // example because the terminal's theme was edited.
 type ThemeChanged struct{}
 
+// YankIssueURL asks the screen to copy the URL of the issue with Key.
+type YankIssueURL struct{ Key string }
+
+// ForParent marks YankIssueURL for the modal host.
+func (YankIssueURL) ForParent() {}
+
+// OpenIssue asks the screen to open the issue with Key in the browser.
+type OpenIssue struct{ Key string }
+
+// ForParent marks OpenIssue for the modal host.
+func (OpenIssue) ForParent() {}
+
 // CommandSelected is the command and issue context selected from a screen.
 type CommandSelected struct {
 	Command config.Command

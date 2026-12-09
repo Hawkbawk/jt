@@ -168,6 +168,9 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.Status = ""
 		return m, m.RunWithSpinner(m.board.setFilter(msg.Filter))
 
+	case tuimsg.YankIssueURL, tuimsg.OpenIssue:
+		return m, m.actions.Modal(msg)
+
 	case screen.ActionDoneMsg:
 		return m, m.Notify(msg.Display(), screen.StatusTime)
 	}

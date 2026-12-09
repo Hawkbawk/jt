@@ -16,6 +16,7 @@ import (
 	"github.com/hawkbawk/jt/internal/components/pane"
 	"github.com/hawkbawk/jt/internal/components/usersearch"
 	"github.com/hawkbawk/jt/internal/jira"
+	"github.com/hawkbawk/jt/internal/keys"
 	"github.com/hawkbawk/jt/internal/styles"
 	"github.com/hawkbawk/jt/internal/tui/tuimsg"
 )
@@ -95,7 +96,9 @@ type Model struct {
 
 // New returns the modal that edits iss, which loads the fields when it opens.
 func New(b Backend, iss jira.Issue) *Model {
-	return &Model{key: iss.Key, issue: iss, backend: b, spin: pane.NewSpinner(), help: styles.Help(), keys: fieldform.NewKeyMap()}
+	p := &Model{key: iss.Key, issue: iss, backend: b, spin: pane.NewSpinner(), help: styles.Help(), keys: fieldform.NewKeyMap()}
+	p.fields.Help("save", "close", keys.Get().Yank, keys.Get().Open)
+	return p
 }
 
 // Init implements tea.Model.
@@ -175,6 +178,11 @@ func (p *Model) update(msg tea.Msg) tea.Cmd {
 	}
 	if !p.loaded || p.saving || p.fields.Len() == 0 {
 		return nil
+	}
+	if km, ok := msg.(tea.KeyPressMsg); ok && !p.fields.Capturing() {
+		if cmd := pane.URLAction(km, p.key); cmd != nil {
+			return cmd
+		}
 	}
 	if km, ok := msg.(tea.KeyMsg); ok && !p.fields.Holding() && key.Matches(km, p.keys.Send) {
 		return p.save()
