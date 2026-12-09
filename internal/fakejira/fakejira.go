@@ -193,6 +193,9 @@ func (b *Backend) Issue(key string, _ int) (*jira.IssueDetail, error) {
 	for _, l := range iss.Values["labels"].Chosen {
 		d.Labels = append(d.Labels, l.Name)
 	}
+	if parent, err := b.issue(iss.Parent); err == nil {
+		d.Parent = jira.Parent{Key: parent.Key, Summary: parent.Values["summary"].Text, URL: b.IssueURL(parent.Key)}
+	}
 	return d, nil
 }
 

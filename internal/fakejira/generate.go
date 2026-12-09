@@ -152,7 +152,28 @@ func generate(f *gofakeit.Faker, now time.Time, size Size) ([]user, []*issue, er
 	if err := seed("OPS", size.OpsIssues); err != nil {
 		return nil, nil, err
 	}
+	g.assignParents(issues)
 	return users, issues, nil
+}
+
+// parentChance is the percent of tasks and bugs that sit under a story.
+const parentChance = 35
+
+// assignParents puts some tasks and bugs under a story in their own project.
+func (g *issueGen) assignParents(issues []*issue) {
+	stories := map[string][]*issue{}
+	for _, iss := range issues {
+		if iss.Type == "Story" {
+			stories[iss.project()] = append(stories[iss.project()], iss)
+		}
+	}
+	for _, iss := range issues {
+		candidates := stories[iss.project()]
+		if iss.Type == "Story" || len(candidates) == 0 || g.f.IntN(100) >= parentChance {
+			continue
+		}
+		iss.Parent = candidates[g.f.IntN(len(candidates))].Key
+	}
 }
 
 type issueGen struct {

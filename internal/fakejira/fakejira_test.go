@@ -137,6 +137,32 @@ func TestGeneratedDataVaries(t *testing.T) {
 	}
 }
 
+func TestSomeIssuesHaveStoryParents(t *testing.T) {
+	f := fakejira.New(fakejira.WithSeed(1))
+	all, err := f.Search(`project = "DEMO" ORDER BY key ASC`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	withParent := 0
+	for _, iss := range all {
+		d, err := f.Issue(iss.Key, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if d.Parent.Key == "" {
+			continue
+		}
+		withParent++
+		parent, err := f.Issue(d.Parent.Key, 0)
+		if err != nil || parent.Type != "Story" || iss.Type == "Story" || d.Parent.Summary != parent.Summary || d.Parent.URL == "" {
+			t.Errorf("%s has parent %+v, which should be a story with its summary and URL (%v)", iss.Key, d.Parent, err)
+		}
+	}
+	if withParent == 0 || withParent == len(all) {
+		t.Errorf("%d of %d issues have a parent", withParent, len(all))
+	}
+}
+
 func TestWithSize(t *testing.T) {
 	f := fakejira.New(fakejira.WithSeed(1), fakejira.WithSize(fakejira.Size{
 		Users: 6, DemoIssues: 12, OpsIssues: 4,
