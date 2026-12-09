@@ -9,6 +9,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/hawkbawk/jt/internal/components/issueview"
+	"github.com/hawkbawk/jt/internal/components/pane"
 	"github.com/hawkbawk/jt/internal/jira"
 	"github.com/hawkbawk/jt/internal/keys"
 	"github.com/hawkbawk/jt/internal/styles"
@@ -42,6 +43,9 @@ func (p *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if key.Matches(msg, keys.Get().Close) {
 			return p, tuimsg.Close()
 		}
+		if cmd := pane.URLAction(msg, p.Issue.Key()); cmd != nil {
+			return p, cmd
+		}
 	}
 	_, cmd := p.Issue.Update(msg)
 	return p, cmd
@@ -63,17 +67,17 @@ func (p *Model) View() tea.View { return p.Issue.View() }
 
 // viewKeyMap is the help footer under an issue's details.
 type viewKeyMap struct {
-	scroll, topBottom, close key.Binding
+	scroll, topBottom, yank, open, close key.Binding
 }
 
 func newViewKeys() viewKeyMap {
 	k := keys.Get()
-	return viewKeyMap{scroll: k.Scroll, topBottom: k.TopBottom, close: k.Close}
+	return viewKeyMap{scroll: k.Scroll, topBottom: k.TopBottom, yank: k.Yank, open: k.Open, close: k.Close}
 }
 
 // ShortHelp implements help.KeyMap.
 func (k viewKeyMap) ShortHelp() []key.Binding {
-	return []key.Binding{k.scroll, k.topBottom, k.close}
+	return []key.Binding{k.scroll, k.topBottom, k.yank, k.open, k.close}
 }
 
 // FullHelp implements help.KeyMap.

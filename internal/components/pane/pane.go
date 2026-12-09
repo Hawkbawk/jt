@@ -8,7 +8,9 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"charm.land/huh/v2"
 
+	"github.com/hawkbawk/jt/internal/keys"
 	"github.com/hawkbawk/jt/internal/styles"
+	"github.com/hawkbawk/jt/internal/tui/tuimsg"
 )
 
 // BodyLines is what a pane draws around its form: a blank line above it, and a
@@ -17,6 +19,19 @@ const BodyLines = 3
 
 // Title is a pane's title for the issue with issueKey.
 func Title(title, issueKey string) string { return title + " · " + issueKey }
+
+// URLAction returns the command that asks the screen to copy or open the issue
+// with issueKey when msg is the yank or open key, and nil for any other key.
+// Only panes that aren't taking typed text should call it.
+func URLAction(msg tea.KeyPressMsg, issueKey string) tea.Cmd {
+	switch {
+	case key.Matches(msg, keys.Get().Yank):
+		return tuimsg.Send(tuimsg.YankIssueURL{Key: issueKey})
+	case key.Matches(msg, keys.Get().Open):
+		return tuimsg.Send(tuimsg.OpenIssue{Key: issueKey})
+	}
+	return nil
+}
 
 // NewSpinner returns a themed spinner.
 func NewSpinner() spinner.Model {

@@ -154,6 +154,9 @@ func (m *Model) spinning() bool { return m.loading || m.busy }
 // Loading reports whether the model is waiting for its first load.
 func (m *Model) Loading() bool { return m.loading }
 
+// Key is the key of the issue being shown.
+func (m *Model) Key() string { return m.key }
+
 // Ready reports whether the text is showing, so neither loading nor failed.
 func (m *Model) Ready() bool { return !m.loading && m.err == nil }
 

@@ -17,6 +17,7 @@ import (
 	"github.com/hawkbawk/jt/internal/styles"
 	"github.com/hawkbawk/jt/internal/system"
 	"github.com/hawkbawk/jt/internal/tui/modal"
+	"github.com/hawkbawk/jt/internal/tui/tuimsg"
 )
 
 // ActionDoneMsg reports the result of a yank or open.
@@ -69,9 +70,31 @@ func (a IssueActions) Handle(msg tea.KeyPressMsg, iss jira.Issue, boardID int) t
 	case key.Matches(msg, keys.Get().Edit):
 		return modal.Open(issueedit.New(b, iss))
 	case key.Matches(msg, keys.Get().Yank):
-		return runAction(a.CopyText, b.IssueURL(iss.Key), "Copied URL for "+iss.Key, "copying URL")
+		return a.Yank(iss.Key)
 	case key.Matches(msg, keys.Get().Open):
-		return runAction(a.OpenURL, b.IssueURL(iss.Key), "Opened "+iss.Key, "opening browser")
+		return a.Open(iss.Key)
+	}
+	return nil
+}
+
+// Yank copies the URL of the issue with issueKey.
+func (a IssueActions) Yank(issueKey string) tea.Cmd {
+	return runAction(a.CopyText, a.backend.IssueURL(issueKey), "Copied URL for "+issueKey, "copying URL")
+}
+
+// Open opens the issue with issueKey in the browser.
+func (a IssueActions) Open(issueKey string) tea.Cmd {
+	return runAction(a.OpenURL, a.backend.IssueURL(issueKey), "Opened "+issueKey, "opening browser")
+}
+
+// Modal handles the URL actions a modal asks for. It returns nil for any other
+// message.
+func (a IssueActions) Modal(msg tea.Msg) tea.Cmd {
+	switch msg := msg.(type) {
+	case tuimsg.YankIssueURL:
+		return a.Yank(msg.Key)
+	case tuimsg.OpenIssue:
+		return a.Open(msg.Key)
 	}
 	return nil
 }

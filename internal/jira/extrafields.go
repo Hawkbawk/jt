@@ -162,14 +162,14 @@ func number(n *float64) string {
 func userName(u userValue) string { return u.DisplayName }
 
 type parentValue struct {
+	Key    string `json:"key"`
 	Fields struct {
 		Summary string `json:"summary"`
 	} `json:"fields"`
 }
 
 func parentSummary(p parentValue) string { return p.Fields.Summary }
-
-func optionName(v optionValue) string { return v.option().Name }
+func optionName(v optionValue) string    { return v.option().Name }
 
 // extraValues reads the value of each extra field, in order. A field the issue
 // hasn't set keeps its place with an empty Value.

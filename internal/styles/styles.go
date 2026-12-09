@@ -26,9 +26,9 @@ import (
 type set struct {
 	tint *tint.Tint
 
-	title, brand, dim, errStyle, warn, notice, key, header lipgloss.Style
-	columnHeader, focusedColumnHeader                      lipgloss.Style
-	card, selectedCard, modal, input                       lipgloss.Style
+	title, brand, dim, errStyle, warn, notice, key, link, header lipgloss.Style
+	columnHeader, focusedColumnHeader                            lipgloss.Style
+	card, selectedCard, modal, input                             lipgloss.Style
 
 	highlight, muted, grid, accent color.Color
 	markdown                       ansi.StyleConfig
@@ -62,6 +62,12 @@ func build(t *tint.Tint) *set {
 		highlight = tint.Darken(highlight, 0.25)
 	}
 
+	// Links use the same cyan as the markdown renderer's link text.
+	linkColor := color.Color(t.Cyan)
+	if t.Dark {
+		linkColor = t.BrightCyan
+	}
+
 	columnHeader := lipgloss.NewStyle().Bold(true).Padding(0, 1).Foreground(subtle)
 	card := lipgloss.NewStyle().
 		Border(lipgloss.RoundedBorder()).
@@ -77,6 +83,7 @@ func build(t *tint.Tint) *set {
 		warn:                lipgloss.NewStyle().Foreground(highlight),
 		notice:              lipgloss.NewStyle().Bold(true).Foreground(accent),
 		key:                 lipgloss.NewStyle().Bold(true).Foreground(accent),
+		link:                lipgloss.NewStyle().Bold(true).Underline(true).Foreground(linkColor),
 		header:              lipgloss.NewStyle().Bold(true).Padding(0, 1),
 		highlight:           highlight,
 		muted:               muted,
@@ -133,6 +140,9 @@ func Notice() lipgloss.Style { return get().notice }
 
 // Key styles issue keys.
 func Key() lipgloss.Style { return get().key }
+
+// Link styles text that opens something when clicked.
+func Link() lipgloss.Style { return get().link }
 
 // Header styles the top bar.
 func Header() lipgloss.Style { return get().header }

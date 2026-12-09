@@ -203,6 +203,9 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.applyResults(msg)
 		return m, nil
 
+	case tuimsg.YankIssueURL, tuimsg.OpenIssue:
+		return m, m.actions.Modal(msg)
+
 	case screen.ActionDoneMsg:
 		return m, m.Notify(msg.Display(), screen.StatusTime)
 	}

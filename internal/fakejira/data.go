@@ -45,8 +45,10 @@ type issue struct {
 	Status   jira.Option
 	Assignee jira.Option
 	Reporter jira.Option
-	Created  time.Time
-	Updated  time.Time
+	// Parent is the key of the issue this one sits under, or empty.
+	Parent  string
+	Created time.Time
+	Updated time.Time
 	// Values holds the editable fields by ID. Summary, description, priority
 	// and labels are read from here too.
 	Values   map[string]value

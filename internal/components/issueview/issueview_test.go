@@ -14,6 +14,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/hawkbawk/jt/internal/jira"
+	"github.com/hawkbawk/jt/internal/styles"
 	"github.com/hawkbawk/jt/internal/termimage"
 )
 
@@ -103,6 +104,21 @@ func TestCommentsShowEveryComment(t *testing.T) {
 		if !strings.Contains(v, want) {
 			t.Errorf("comments missing %q:\n%s", want, v)
 		}
+	}
+}
+
+func TestDetailShowsParentOnlyWhenSet(t *testing.T) {
+	d := detail()
+	if got := renderDetail(d, 80, plain); strings.Contains(got, "Parent") {
+		t.Errorf("an issue without a parent shouldn't show one:\n%s", got)
+	}
+	d.Parent = jira.Parent{Key: "T-9", Summary: "Big epic", URL: "https://jira.example.com/browse/T-9"}
+	got := renderDetail(d, 80, plain)
+	if !strings.Contains(ansi.Strip(got), "Parent: T-9 Big epic") {
+		t.Errorf("missing parent:\n%s", got)
+	}
+	if want := ansi.SetHyperlink(d.Parent.URL) + styles.Link().Render("T-9") + ansi.ResetHyperlink() + " Big epic"; !strings.Contains(got, want) {
+		t.Errorf("only the key should be a link:\n%q", got)
 	}
 }
 

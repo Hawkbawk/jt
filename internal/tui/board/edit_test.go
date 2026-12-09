@@ -39,6 +39,29 @@ func TestIssueKeysOpenSeparateModals(t *testing.T) {
 	}
 }
 
+func TestModalsYankAndOpenTheirIssue(t *testing.T) {
+	for _, open := range []string{"v", "c", "m", "e"} {
+		t.Run(open, func(t *testing.T) {
+			m, _ := issueModel(t)
+			var copied, opened string
+			m.actions.CopyText = func(s string) error { copied = s; return nil }
+			m.actions.OpenURL = func(s string) error { opened = s; return nil }
+			m = tuitest.PressDrain(t, m, open, "y", "o")
+			const url = "https://jira.example.com/browse/T-2"
+			if copied != url || opened != url || !m.Modal.IsOpen() {
+				t.Fatalf("copied %q, opened %q, modal open %v", copied, opened, m.Modal.IsOpen())
+			}
+		})
+	}
+}
+
+func TestEditModalTypesYAndOWhileEditingAField(t *testing.T) {
+	m, _ := issueModel(t)
+	m.actions.CopyText = func(string) error { t.Fatal("copy called"); return nil }
+	m.actions.OpenURL = func(string) error { t.Fatal("open called"); return nil }
+	tuitest.PressDrain(t, m, "e", "enter", "y", "o")
+}
+
 func TestMove(t *testing.T) {
 	m, fb := issueModel(t)
 	m = tuitest.PressDrain(t, m, "m")

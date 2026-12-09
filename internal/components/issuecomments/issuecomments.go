@@ -50,7 +50,7 @@ func (s Sent) Status() string { return "Commented on " + s.Key }
 // has focus.
 type keyMap struct {
 	scroll, topBottom, write, close key.Binding
-	send, blur                      key.Binding
+	send, blur, yank, open          key.Binding
 
 	form    []key.Binding
 	writing bool
@@ -65,6 +65,8 @@ func newKeyMap() keyMap {
 		close:     k.Close,
 		send:      k.Send,
 		blur:      keys.Describe(k.Dismiss, "stop writing"),
+		yank:      k.Yank,
+		open:      k.Open,
 	}
 }
 
@@ -80,7 +82,7 @@ func (k keyMap) ShortHelp() []key.Binding {
 	if k.writing {
 		return append(append([]key.Binding{k.send}, k.form...), k.blur)
 	}
-	return []key.Binding{k.scroll, k.topBottom, k.write, k.close}
+	return []key.Binding{k.scroll, k.topBottom, k.write, k.yank, k.open, k.close}
 }
 
 // FullHelp implements help.KeyMap.
@@ -152,6 +154,9 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		if key.Matches(msg, m.keys.close) {
 			return m, tuimsg.Close()
+		}
+		if cmd := pane.URLAction(msg, m.issueKey); cmd != nil {
+			return m, cmd
 		}
 		if key.Matches(msg, m.keys.write) && !m.issue.Loading() {
 			return m, m.openInput()

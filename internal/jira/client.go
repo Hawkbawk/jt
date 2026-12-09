@@ -357,6 +357,7 @@ func (c *Client) Issue(key string, boardID int) (*IssueDetail, error) {
 			Reporter *struct {
 				DisplayName string `json:"displayName"`
 			} `json:"reporter"`
+			Parent      *parentValue `json:"parent"`
 			Description *adf.ADF     `json:"description"`
 			Labels      []string     `json:"labels"`
 			Created     string       `json:"created"`
@@ -374,7 +375,7 @@ func (c *Client) Issue(key string, boardID int) (*IssueDetail, error) {
 	if err != nil {
 		return nil, err
 	}
-	fieldList := []string{"summary", "status", "assignee", "issuetype", "priority", "reporter", "description", "labels", "created", "updated", "attachment"}
+	fieldList := []string{"summary", "status", "assignee", "issuetype", "priority", "reporter", "parent", "description", "labels", "created", "updated", "attachment"}
 	for _, f := range extra {
 		fieldList = append(fieldList, f.id)
 	}
@@ -417,6 +418,9 @@ func (c *Client) Issue(key string, boardID int) (*IssueDetail, error) {
 	}
 	if f.Reporter != nil {
 		d.Reporter = f.Reporter.DisplayName
+	}
+	if f.Parent != nil {
+		d.Parent = Parent{Key: f.Parent.Key, Summary: f.Parent.Fields.Summary, URL: c.IssueURL(f.Parent.Key)}
 	}
 	return d, nil
 }

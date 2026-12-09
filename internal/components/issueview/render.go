@@ -21,6 +21,16 @@ func field(label, value string) string {
 	return styles.Dim().Render(label+": ") + orDash(value)
 }
 
+// parentField shows the parent's key as a terminal hyperlink to the issue,
+// followed by its summary.
+func parentField(p jira.Parent) string {
+	key := p.Key
+	if p.URL != "" {
+		key = ansi.SetHyperlink(p.URL) + styles.Link().Render(key) + ansi.ResetHyperlink()
+	}
+	return field("Parent", key+" "+p.Summary)
+}
+
 // flow joins fields with sep and wraps them onto as few lines as fit width,
 // breaking only between fields. A field wider than a line wraps on its own.
 func flow(fields []string, sep string, width int) string {
@@ -53,6 +63,9 @@ func renderDetail(d *jira.IssueDetail, width int, md Markdown) string {
 		field("Assignee", d.Assignee.Name), field("Reporter", d.Reporter),
 		field("Created", d.Created), field("Updated", d.Updated),
 		field("Labels", strings.Join(d.Labels, ", ")),
+	}
+	if d.Parent.Key != "" {
+		fields = append(fields, parentField(d.Parent))
 	}
 	for _, e := range d.Extra {
 		if e.Value != "" {

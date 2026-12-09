@@ -49,6 +49,7 @@ func (m Moved) Status() string { return "Moved " + m.Key + " to " + m.To }
 type keyMap struct {
 	pane.KeyMap
 	navigate, apply, search, stop key.Binding
+	yank, open                    key.Binding
 }
 
 func newKeyMap() keyMap {
@@ -57,6 +58,7 @@ func newKeyMap() keyMap {
 		KeyMap:   pane.NewKeyMap(keys.Describe(k.Close, "cancel")),
 		navigate: k.ListNavigate, apply: keys.Describe(k.Accept, "apply"),
 		search: keys.Describe(k.ListFilter, "search"), stop: keys.Describe(k.Dismiss, "cancel search"),
+		yank: k.Yank, open: k.Open,
 	}
 }
 
@@ -155,6 +157,9 @@ func (p *Model) update(msg tea.Msg) tea.Cmd {
 		if p.filtering() && !key.Matches(msg, p.keys.apply) {
 			return p.forward(msg)
 		}
+		if cmd := pane.URLAction(msg, p.issue.Key); cmd != nil {
+			return cmd
+		}
 		switch {
 		case key.Matches(msg, p.keys.Close()) && (!p.hasList() || !p.list.IsFiltered()):
 			return tuimsg.Close()
@@ -194,9 +199,9 @@ func (p *Model) Footer() (string, help.KeyMap) {
 	case p.filtering():
 		return "", p.keys.WithLead(p.keys.stop, p.keys.apply).WithCloseShown(false)
 	case p.hasList():
-		return "", p.keys.WithLead(p.keys.navigate, p.keys.apply, p.keys.search)
+		return "", p.keys.WithLead(p.keys.navigate, p.keys.apply, p.keys.search, p.keys.yank, p.keys.open)
 	}
-	return "", p.keys.KeyMap
+	return "", p.keys.WithLead(p.keys.yank, p.keys.open)
 }
 
 // View implements tea.Model.
