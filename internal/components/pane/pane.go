@@ -15,8 +15,10 @@ import (
 // blank line and the status line below.
 const BodyLines = 3
 
-// Title is a pane's title for the issue with issueKey.
-func Title(title, issueKey string) string { return title + " · " + issueKey }
+// Title is a pane's title for the issue with issueKey, which links to url.
+func Title(title, issueKey, url string) string {
+	return title + " · " + styles.LinkText(issueKey, url)
+}
 
 // NewSpinner returns a themed spinner.
 func NewSpinner() spinner.Model {

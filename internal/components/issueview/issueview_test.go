@@ -25,6 +25,8 @@ type fakeBackend struct {
 	files    map[string][]byte
 }
 
+func (fakeBackend) IssueURL(key string) string { return "https://jira.example.com/browse/" + key }
+
 func (f fakeBackend) Attachment(id string) ([]byte, error) {
 	if data, ok := f.files[id]; ok {
 		return data, nil
@@ -88,7 +90,7 @@ func TestLoadShowsDetailsAndRerendersOnResize(t *testing.T) {
 	if m.Loading() || !m.Ready() || len(widths) != 2 || widths[0] != 40 || widths[1] != 30 {
 		t.Fatalf("text should render at each width, got %v", widths)
 	}
-	if v := view(m); m.Title() != "Details · T-1" || !strings.Contains(v, "one") {
+	if v := view(m); ansi.Strip(m.Title()) != "Details · T-1" || !strings.Contains(v, "one") {
 		t.Fatalf("missing title or summary:\n%s", v)
 	}
 }
@@ -97,8 +99,11 @@ func TestCommentsShowEveryComment(t *testing.T) {
 	m := sized(Comments(fakeBackend{comments: comments()}, "T-1", plain), 60, 20)
 	loaded(m)
 	v := view(m)
-	if m.Title() != "Comments · T-1" {
+	if ansi.Strip(m.Title()) != "Comments · T-1" {
 		t.Errorf("title = %q", m.Title())
+	}
+	if want := ansi.SetHyperlink("https://jira.example.com/browse/T-1"); !strings.Contains(m.Title(), want) {
+		t.Errorf("the key in the title should link to the issue: %q", m.Title())
 	}
 	for _, want := range []string{"Ada", "first comment", "Grace", "second comment"} {
 		if !strings.Contains(v, want) {

@@ -25,6 +25,7 @@ type Backend interface {
 	EditFields(iss jira.Issue) ([]jira.IssueField, error)
 	Edit(key string, fields []jira.IssueField) error
 	SearchUsers(issueKey, query string) ([]jira.Option, error)
+	IssueURL(key string) string
 }
 
 // Edited is what the modal closes with after saving. It's a tuimsg.Finished.
@@ -195,7 +196,7 @@ func (p *Model) save() tea.Cmd {
 }
 
 // Title implements modal.Titled.
-func (p *Model) Title() string { return pane.Title("Edit", p.key) }
+func (p *Model) Title() string { return pane.Title("Edit", p.key, p.backend.IssueURL(p.key)) }
 
 // Footer implements modal.Footed.
 func (p *Model) Footer() (string, help.KeyMap) {

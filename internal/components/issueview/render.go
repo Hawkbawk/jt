@@ -24,11 +24,7 @@ func field(label, value string) string {
 // parentField shows the parent's key as a terminal hyperlink to the issue,
 // followed by its summary.
 func parentField(p jira.Parent) string {
-	key := p.Key
-	if p.URL != "" {
-		key = ansi.SetHyperlink(p.URL) + styles.Link().Render(key) + ansi.ResetHyperlink()
-	}
-	return field("Parent", key+" "+p.Summary)
+	return field("Parent", styles.LinkText(p.Key, p.URL)+" "+p.Summary)
 }
 
 // flow joins fields with sep and wraps them onto as few lines as fit width,

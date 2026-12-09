@@ -29,6 +29,8 @@ func (f *fakeBackend) Comments(string) (*jira.CommentList, error) { return f.lis
 
 func (f *fakeBackend) Attachment(string) ([]byte, error) { return nil, errors.New("none") }
 
+func (f *fakeBackend) IssueURL(key string) string { return "https://jira.example.com/browse/" + key }
+
 func (f *fakeBackend) AddComment(key, body string) error {
 	if f.addErr != nil {
 		return f.addErr

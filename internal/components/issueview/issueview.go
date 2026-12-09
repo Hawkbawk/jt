@@ -34,6 +34,7 @@ type Backend interface {
 	Issue(key string, boardID int) (*jira.IssueDetail, error)
 	Comments(key string) (*jira.CommentList, error)
 	Attachment(id string) ([]byte, error)
+	IssueURL(key string) string
 }
 
 // Markdown renders markdown wrapped to width.
@@ -115,7 +116,7 @@ func newModel(b Backend, title, issueKey string, md Markdown, fetch func(Backend
 	sp := spinner.New(spinner.WithSpinner(spinner.Dot), spinner.WithStyle(styles.Title()))
 	return &Model{
 		top: keys.Get().Top, bottom: keys.Get().Bottom,
-		placement: lastPlacement.Add(1), backend: b, key: issueKey, title: title + " · " + issueKey,
+		placement: lastPlacement.Add(1), backend: b, key: issueKey, title: title + " · " + styles.LinkText(issueKey, b.IssueURL(issueKey)),
 		fetch: fetch, render: render, md: md, vp: vp, spin: sp, loading: true,
 		images: map[string]*imageState{}, placed: map[string]termimage.Placement{},
 	}

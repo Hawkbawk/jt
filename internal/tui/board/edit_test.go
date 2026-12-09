@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	tea "charm.land/bubbletea/v2"
+	"github.com/charmbracelet/x/ansi"
 
 	"github.com/hawkbawk/jt/internal/jira"
 	"github.com/hawkbawk/jt/internal/tui/modal"
@@ -33,7 +34,7 @@ func TestIssueKeysOpenSeparateModals(t *testing.T) {
 	m, _ := issueModel(t)
 	for key, title := range map[string]string{"m": "Move · T-2", "a": "Assign · T-2", "e": "Edit · T-2"} {
 		opened := tuitest.PressDrain(t, m, key)
-		if !opened.Modal.IsOpen() || !strings.Contains(opened.View().Content, title) {
+		if !opened.Modal.IsOpen() || !strings.Contains(ansi.Strip(opened.View().Content), title) {
 			t.Errorf("%s should open the %q modal", key, title)
 		}
 	}

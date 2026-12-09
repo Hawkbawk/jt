@@ -532,7 +532,7 @@ func TestSearchCommentAndEditShortcuts(t *testing.T) {
 		t.Fatalf("comments = %q", fb.Commented)
 	}
 	m = tuitest.PressDrain(t, m, "esc", "e")
-	if !m.Modal.IsOpen() || !strings.Contains(m.View().Content, "Edit · DEMO-2") {
+	if !m.Modal.IsOpen() || !strings.Contains(ansi.Strip(m.View().Content), "Edit · DEMO-2") {
 		t.Fatalf("edit shortcut should use the hovered result: %T", m.Modal.Content())
 	}
 }

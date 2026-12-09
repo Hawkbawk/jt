@@ -44,6 +44,8 @@ func (f *fakeBackend) Edit(_ string, fields []jira.IssueField) error {
 	return nil
 }
 
+func (f *fakeBackend) IssueURL(key string) string { return "https://jira.example.com/browse/" + key }
+
 func (f *fakeBackend) SearchUsers(_, query string) ([]jira.Option, error) {
 	f.searches = append(f.searches, query)
 	return f.users, f.searchErr
