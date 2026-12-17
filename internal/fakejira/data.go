@@ -75,7 +75,8 @@ var (
 		{ID: "101", Name: "Frontend"},
 		{ID: "102", Name: "Infrastructure"},
 	}
-	teams = []jira.Option{
+	sprints = []jira.Option{{ID: "1", Name: "Sprint 1"}, {ID: "2", Name: "Sprint 2"}}
+	teams   = []jira.Option{
 		{ID: "200", Name: "Platform"},
 		{ID: "201", Name: "Growth"},
 	}
@@ -102,6 +103,7 @@ func fieldDefs() []jira.IssueField {
 		{ID: "customfield_10040", Name: "Design doc", Kind: jira.FieldText},
 		{ID: "customfield_10020", Name: "Reviewers", Kind: jira.FieldMultiUser},
 		{ID: "customfield_10016", Name: "Story points", Kind: jira.FieldNumber},
+		{ID: "customfield_10007", Name: "Sprint", Kind: jira.FieldSprint, Options: sprints},
 		{ID: "customfield_10030", Name: "Team", Kind: jira.FieldSelect, Options: teams},
 	}
 }

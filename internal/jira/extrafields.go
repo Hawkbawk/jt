@@ -113,6 +113,10 @@ func extraFormat(id string, s *fieldSchema) func(json.RawMessage) string {
 			return joined(userName)
 		case "option", "version", "component":
 			return joined(optionName)
+		case "json":
+			if s.Custom == sprintFieldType {
+				return decoded(sprintNames)
+			}
 		}
 	}
 	return nil
@@ -157,6 +161,38 @@ func number(n *float64) string {
 		return ""
 	}
 	return strconv.FormatFloat(*n, 'f', -1, 64)
+}
+
+// sprintFieldType is the custom type of Jira Software's Sprint field.
+const sprintFieldType = "com.pyxis.greenhopper.jira:gh-sprint"
+
+// sprintValue is a sprint as the Sprint field holds it.
+type sprintValue struct {
+	ID    int    `json:"id"`
+	Name  string `json:"name"`
+	State string `json:"state"`
+}
+
+func (s sprintValue) option() Option { return Option{ID: strconv.Itoa(s.ID), Name: s.Name} }
+
+// openSprints are the sprints that haven't closed, which are the ones an issue
+// is in now. An issue also keeps the finished sprints it was carried over from.
+func openSprints(sprints []sprintValue) []sprintValue {
+	return slices.DeleteFunc(slices.Clone(sprints), func(s sprintValue) bool { return s.State == "closed" || s.Name == "" })
+}
+
+// sprintNames shows the sprints an issue is in now. An issue in none shows the
+// latest sprint it was in.
+func sprintNames(sprints []sprintValue) string {
+	open := openSprints(sprints)
+	if len(open) == 0 && len(sprints) > 0 {
+		open = sprints[len(sprints)-1:]
+	}
+	names := make([]string, len(open))
+	for i, s := range open {
+		names[i] = s.Name
+	}
+	return strings.Join(names, ", ")
 }
 
 func userName(u userValue) string { return u.DisplayName }

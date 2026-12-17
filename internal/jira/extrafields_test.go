@@ -17,6 +17,7 @@ func siteFields(t *testing.T) []siteField {
 		{"id": "customfield_5", "name": "Time to resolution", "schema": {"type": "sd-servicelevelagreement"}},
 		{"id": "customfield_6", "name": "Points", "schema": {"type": "number"}},
 		{"id": "customfield_7", "name": "Started", "schema": {"type": "datetime"}},
+		{"id": "customfield_8", "name": "Sprint", "schema": {"type": "array", "items": "json", "custom": "com.pyxis.greenhopper.jira:gh-sprint"}},
 		{"id": "parent", "name": "Parent", "schema": null},
 		{"id": "labels", "name": "Labels", "schema": {"type": "array", "items": "string"}}
 	]`), &fields)
@@ -71,6 +72,42 @@ func TestDecodeBoardIssueReadsExtraFields(t *testing.T) {
 		if iss.Key != "A-1" || iss.StatusID != "3" || !reflect.DeepEqual(iss.Extra, tt.want) {
 			t.Errorf("%v: issue = %+v", tt.names, iss)
 		}
+	}
+}
+
+func TestSprintExtraField(t *testing.T) {
+	fields := siteFields(t)
+	tests := []struct{ name, value, want string }{
+		{"open sprints only", `[{"name": "S1", "state": "closed"}, {"name": "S2", "state": "active"}, {"name": "S3", "state": "future"}]`, "S2, S3"},
+		{"all closed", `[{"name": "S1", "state": "closed"}, {"name": "S2", "state": "closed"}]`, "S2"},
+		{"none", `[]`, ""},
+		{"unset", `null`, ""},
+	}
+	for _, tt := range tests {
+		raw := json.RawMessage(`{"key": "A-1", "fields": {"summary": "x", "status": {"id": "3"}, "customfield_8": ` + tt.value + `}}`)
+		iss, err := decodeBoardIssue(raw, resolvedExtraFields([]string{"Sprint"}, fields))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if want := []ExtraValue{{"Sprint", tt.want}}; !reflect.DeepEqual(iss.Extra, want) {
+			t.Errorf("%s: extra = %v, want %v", tt.name, iss.Extra, want)
+		}
+	}
+}
+
+func TestSprintFieldEditsBySprintID(t *testing.T) {
+	meta := map[string]fieldMeta{"customfield_8": {Name: "Sprint", Schema: fieldSchema{Type: "array", Items: "json", Custom: sprintFieldType}}}
+	got := editFields(meta, map[string]json.RawMessage{"customfield_8": json.RawMessage(`[{"id": 1, "name": "Old", "state": "closed"}, {"id": 7, "name": "Now", "state": "active"}]`)})
+	if len(got) != 1 || got[0].Kind != FieldSprint || !reflect.DeepEqual(got[0].Chosen, []Option{{ID: "7", Name: "Now"}}) {
+		t.Fatalf("fields = %+v", got)
+	}
+	payload, err := editPayload([]IssueField{{ID: "customfield_8", Kind: FieldSprint, Chosen: []Option{{ID: "9", Name: "Next"}}}})
+	if err != nil || payload["customfield_8"] != 9 {
+		t.Errorf("payload = %v, err %v", payload, err)
+	}
+	payload, _ = editPayload([]IssueField{{ID: "customfield_8", Kind: FieldSprint}})
+	if v, ok := payload["customfield_8"]; !ok || v != nil {
+		t.Errorf("clearing should send null, got %v", payload)
 	}
 }
 
