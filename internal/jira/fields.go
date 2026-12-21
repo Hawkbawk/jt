@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	jcli "github.com/ankitpokhrel/jira-cli/pkg/jira"
 )
@@ -100,7 +101,84 @@ func (c *Client) EditFields(iss Issue) ([]IssueField, error) {
 			c.mu.Unlock()
 		}
 	}
-	return editFields(meta, res.Fields), nil
+	fields := editFields(meta, res.Fields)
+	return c.withSprintOptions(project, fields), nil
+}
+
+// withSprintOptions fills in the choices of the sprint field, which the edit
+// metadata doesn't list: the open sprints of the project's boards, plus the
+// sprint the issue is in. The field is left out when the sprints can't be
+// listed, since there'd be nothing to pick.
+func (c *Client) withSprintOptions(project string, fields []IssueField) []IssueField {
+	i := slices.IndexFunc(fields, func(f IssueField) bool { return f.Kind == FieldSprint })
+	if i < 0 {
+		return fields
+	}
+	opts, err := c.openSprintOptions(project)
+	if err != nil {
+		return slices.Delete(fields, i, i+1)
+	}
+	for _, o := range fields[i].Chosen {
+		if IndexID(opts, o.ID) < 0 {
+			opts = append(opts, o)
+		}
+	}
+	fields[i].Options = opts
+	return fields
+}
+
+// sprintsTTL is how long a project's sprint list is reused. Sprints start and
+// finish rarely, so a few minutes of staleness is fine.
+const sprintsTTL = 5 * time.Minute
+
+type cachedSprints struct {
+	options []Option
+	at      time.Time
+}
+
+// openSprintOptions lists the active and future sprints of a project's boards,
+// reusing the last listing for sprintsTTL. Boards without sprints, such as
+// kanban boards, are skipped.
+func (c *Client) openSprintOptions(project string) ([]Option, error) {
+	c.mu.Lock()
+	cached, ok := c.sprints[project]
+	c.mu.Unlock()
+	if ok && time.Since(cached.at) < sprintsTTL {
+		return slices.Clone(cached.options), nil
+	}
+	out, err := c.listSprintOptions(project)
+	if err != nil {
+		return nil, err
+	}
+	c.mu.Lock()
+	if c.sprints == nil {
+		c.sprints = make(map[string]cachedSprints)
+	}
+	c.sprints[project] = cachedSprints{out, time.Now()}
+	c.mu.Unlock()
+	return slices.Clone(out), nil
+}
+
+func (c *Client) listSprintOptions(project string) ([]Option, error) {
+	ids, err := c.boardIDs(project)
+	if err != nil {
+		return nil, err
+	}
+	var out []Option
+	for _, id := range ids {
+		var res struct {
+			Values []sprintValue `json:"values"`
+		}
+		if c.getJSON(c.jc.GetV1, fmt.Sprintf("/board/%d/sprint?state=active,future&maxResults=50", id), &res) != nil {
+			continue
+		}
+		for _, s := range res.Values {
+			if IndexID(out, strconv.Itoa(s.ID)) < 0 {
+				out = append(out, s.option())
+			}
+		}
+	}
+	return out, nil
 }
 
 // SearchUsers finds people who can be assigned issues in the issue's project
@@ -228,6 +306,8 @@ func fieldKind(id string, m fieldMeta) (FieldKind, bool) {
 		return FieldSelect, hasOptions
 	case s.Type == "array" && (s.Items == "option" || s.Items == "component" || s.Items == "version"):
 		return FieldMultiSelect, hasOptions
+	case s.Type == "array" && s.Items == "json" && s.Custom == sprintFieldType:
+		return FieldSprint, true
 	case s.Type == "user":
 		return FieldUser, true
 	case s.Type == "array" && s.Items == "user":
@@ -257,6 +337,13 @@ func (f *IssueField) setValue(raw json.RawMessage) {
 		var v *optionValue
 		if json.Unmarshal(raw, &v) == nil && v != nil && v.ID != "" {
 			f.Chosen = []Option{v.option()}
+		}
+	case FieldSprint:
+		var vs []sprintValue
+		if json.Unmarshal(raw, &vs) == nil {
+			if open := openSprints(vs); len(open) > 0 {
+				f.Chosen = []Option{open[0].option()}
+			}
 		}
 	case FieldMultiSelect:
 		var vs []optionValue
@@ -312,6 +399,16 @@ func editPayload(fields []IssueField) (map[string]any, error) {
 				break
 			}
 			out[f.ID] = map[string]string{"id": f.Chosen[0].ID}
+		case FieldSprint:
+			if len(f.Chosen) == 0 {
+				out[f.ID] = nil
+				break
+			}
+			id, err := strconv.Atoi(f.Chosen[0].ID)
+			if err != nil {
+				return nil, fmt.Errorf("%s: %q is not a sprint ID", f.Name, f.Chosen[0].ID)
+			}
+			out[f.ID] = id
 		case FieldMultiSelect:
 			ids := make([]map[string]string, len(f.Chosen))
 			for i, o := range f.Chosen {

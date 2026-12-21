@@ -367,8 +367,8 @@ func (b *Backend) validate(def, f jira.IssueField) (value, error) {
 			return value{}, fmt.Errorf("%s: %q is not a date like 2006-01-02", def.Name, f.Text)
 		}
 		return value{Text: text}, nil
-	case jira.FieldSelect, jira.FieldMultiSelect:
-		if def.Kind == jira.FieldSelect && len(f.Chosen) > 1 {
+	case jira.FieldSelect, jira.FieldSprint, jira.FieldMultiSelect:
+		if def.Kind != jira.FieldMultiSelect && len(f.Chosen) > 1 {
 			return value{}, fmt.Errorf("%s takes one value", def.Name)
 		}
 		chosen := make([]jira.Option, len(f.Chosen))

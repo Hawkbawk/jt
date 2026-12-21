@@ -150,6 +150,10 @@ const (
 	// front, so they are searched for and Options is empty.
 	FieldUser
 	FieldMultiUser
+	// FieldSprint picks the sprint an issue is in. Like a select, it holds one
+	// option, but its options are the board's open sprints and it's saved by
+	// sprint ID.
+	FieldSprint
 )
 
 // Option is one of a select field's allowed values, or a person for user

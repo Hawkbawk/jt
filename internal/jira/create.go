@@ -74,8 +74,17 @@ func (c *Client) CreateIssueTypes(project string) ([]IssueType, error) {
 
 // CreateFields lists the fields an issue of a type can be created with. Fields
 // jt has no input for are left out, as are the ones the create form handles
-// itself. The definitions are fetched once per project and issue type.
+// itself. The definitions are fetched once per project and issue type, but the
+// sprint choices are listed each time since sprints come and go.
 func (c *Client) CreateFields(project, issueTypeID string) ([]IssueField, error) {
+	fields, err := c.createFieldDefs(project, issueTypeID)
+	if err != nil {
+		return nil, err
+	}
+	return c.withSprintOptions(project, fields), nil
+}
+
+func (c *Client) createFieldDefs(project, issueTypeID string) ([]IssueField, error) {
 	k := fieldsKey{project: project, issueType: issueTypeID}
 	c.mu.Lock()
 	cached, ok := c.createFields[k]

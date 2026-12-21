@@ -44,6 +44,9 @@ type Client struct {
 	// createFields is the fields each project and issue type can be created
 	// with, keyed by project and issue type ID.
 	createFields map[fieldsKey][]IssueField
+	// sprints is each project's open sprints as of the last time they were
+	// listed.
+	sprints map[string]cachedSprints
 	// attachments is each issue's attachment list as of the last time it was
 	// fetched, for matching the media in its comments.
 	attachments map[string]cachedAttachments

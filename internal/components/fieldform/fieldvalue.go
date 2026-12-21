@@ -84,7 +84,7 @@ func (v *fieldValue) with(e entered) jira.IssueField {
 		for l := range strings.FieldsSeq(e.text) {
 			f.Chosen = append(f.Chosen, jira.Option{ID: l, Name: l})
 		}
-	case jira.FieldSelect, jira.FieldUser:
+	case jira.FieldSelect, jira.FieldSprint, jira.FieldUser:
 		f.Chosen = nil
 		if e.single.ID != "" {
 			f.Chosen = []jira.Option{e.single}
@@ -131,7 +131,7 @@ func (v *fieldValue) Description() string {
 	f := v.current()
 	var s string
 	switch f.Kind {
-	case jira.FieldSelect, jira.FieldMultiSelect, jira.FieldUser, jira.FieldMultiUser, jira.FieldLabels:
+	case jira.FieldSelect, jira.FieldSprint, jira.FieldMultiSelect, jira.FieldUser, jira.FieldMultiUser, jira.FieldLabels:
 		s = strings.Join(jira.Names(f.Chosen), ", ")
 	default:
 		s, _, _ = strings.Cut(f.Text, "\n")
@@ -147,7 +147,7 @@ func (v *fieldValue) huhField() huh.Field {
 	switch v.Kind {
 	case jira.FieldTextArea:
 		return huh.NewText().Title(v.Name).CharLimit(0).ShowLineNumbers(false).ExternalEditor(true).Value(&v.text)
-	case jira.FieldSelect:
+	case jira.FieldSelect, jira.FieldSprint:
 		var opts []huh.Option[jira.Option]
 		if !v.Required {
 			opts = append(opts, huh.NewOption("(none)", jira.Option{}))
